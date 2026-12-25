@@ -303,9 +303,9 @@ function ScratchItem({
     <button
       type="button"
       className={cn(
-        "group relative flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-all duration-200 cursor-pointer select-none w-full text-left outline-none border border-dashed",
-        "text-foreground/70 hover:bg-accent/50 hover:text-foreground border-border/50 hover:border-primary/30",
-        isSelected && "bg-accent/80 text-foreground border-primary/40",
+        "group relative flex items-center gap-2 px-2 py-1 rounded-md text-[13px] cursor-pointer select-none w-full text-left",
+        "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+        isSelected && "bg-muted text-foreground",
       )}
       onClick={onSelect}
     >
@@ -313,14 +313,10 @@ function ScratchItem({
         <IconPlus size={16} />
       </div>
       <div className="flex-1 min-w-0">
-        <span className="block truncate text-sm">{label}</span>
-        {hasDirtyContent ? (
-          <span className="block text-[10px] text-muted-foreground/60">
-            Cambios sin guardar
-          </span>
-        ) : (
-          <span className="block text-[10px] text-muted-foreground/60">
-            Clic para crear
+        <span className="block truncate">{label}</span>
+        {hasDirtyContent && (
+          <span className="block text-[13px] text-muted-foreground">
+            Sin guardar
           </span>
         )}
       </div>
@@ -850,7 +846,7 @@ export function FilesSidebar({ type, onToggle }: FilesSidebarProps) {
             {/* Pinned Files */}
             {pinnedFiles.length > 0 && (
               <div className="mb-3">
-                <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">
                   Fijados
                 </div>
                 <div className="space-y-0.5">
@@ -878,7 +874,7 @@ export function FilesSidebar({ type, onToggle }: FilesSidebarProps) {
             {/* Regular Files */}
             {regularFiles.length > 0 && (
               <div>
-                <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">
                   Recientes
                 </div>
                 <div
@@ -935,17 +931,10 @@ export function FilesSidebar({ type, onToggle }: FilesSidebarProps) {
             )}
 
             {/* Empty state */}
-            {!isLoading && files.length === 0 && (
-              <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                <p>No hay archivos</p>
-                <button
-                  type="button"
-                  onClick={handleCreateFile}
-                  className="text-primary hover:underline mt-1"
-                >
-                  Crear nuevo
-                </button>
-              </div>
+            {!isLoading && files.length === 0 && !searchQuery && (
+              <p className="px-2 py-2 text-[13px] text-muted-foreground">
+                No hay archivos
+              </p>
             )}
 
             {/* No search results */}

@@ -323,9 +323,9 @@ export function KnowledgeDropZone({
           />
           <div className="text-left">
             <p className="text-xs font-medium text-foreground">
-              {isDragging ? "Drop here" : "Upload Document"}
+              {isDragging ? "Suelta aquí" : "Subir documento"}
             </p>
-            <p className="text-[10px] text-muted-foreground">Local or Cloud</p>
+            <p className="text-xs text-muted-foreground">En este equipo o en la nube</p>
           </div>
         </div>
       </div>
@@ -334,9 +334,9 @@ export function KnowledgeDropZone({
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="sm:max-w-[450px] bg-white dark:bg-zinc-950">
           <DialogHeader>
-            <DialogTitle>Upload Document</DialogTitle>
+            <DialogTitle>Subir documento</DialogTitle>
             <DialogDescription>
-              Choose where to store this document
+              Elige dónde guardar este documento
             </DialogDescription>
           </DialogHeader>
 

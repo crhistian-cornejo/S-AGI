@@ -75,11 +75,7 @@ export function OnboardingPage() {
             </AnimatePresence>
         </div>
 
-        {/* Background ambient effects */}
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-            <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-[100px]" />
-            <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-blue-500/5 rounded-full blur-[80px]" />
-        </div>
+
     </div>
   )
 }
@@ -160,7 +156,7 @@ function WelcomeStep({ onNext }: { onNext: () => void }) {
                     <Button
                         onClick={onNext}
                         size="lg"
-                        className="h-12 min-w-[220px] text-base font-medium shadow-lg hover:shadow-primary/20 transition-all duration-300 group"
+                        className="h-12 min-w-[220px] text-base font-medium group"
                     >
                         <span className="mr-2">Empezar</span>
                         <IconArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -174,8 +170,7 @@ function WelcomeStep({ onNext }: { onNext: () => void }) {
                 transition={{ delay: 0.5, duration: 0.5 }}
                 className="relative"
             >
-                <div className="pointer-events-none absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-primary/10 via-transparent to-blue-500/10 blur-xl" />
-                <div className="relative space-y-4 rounded-[1.4rem] border border-border/60 bg-background/70 p-4 shadow-2xl backdrop-blur-xl">
+                <div className="relative space-y-4 rounded-[1.4rem] border border-border p-4 bg-background">
                     <SvgShowcaseCard
                         title="Code Assistant"
                         subtitle="Genera snippets listos para ejecutar"
@@ -676,7 +671,7 @@ function StorageStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
             className="space-y-8"
         >
             <div className="text-center space-y-2">
-                <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-blue-500/10 to-violet-500/10 flex items-center justify-center mb-4">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-secondary flex items-center justify-center mb-4">
                     <IconDatabase className="w-6 h-6 text-blue-500" />
                 </div>
                 <h2 className="text-2xl font-bold tracking-tight">Elige cómo almacenar</h2>
@@ -691,7 +686,7 @@ function StorageStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2 }}
-                    className="group relative rounded-2xl border-2 border-blue-500/20 bg-gradient-to-br from-blue-500/5 to-transparent p-5 space-y-4 hover:border-blue-500/40 transition-colors"
+                    className="group relative rounded-2xl border border-border bg-background p-5 space-y-4"
                 >
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -726,7 +721,7 @@ function StorageStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
-                    className="group relative rounded-2xl border-2 border-violet-500/20 bg-gradient-to-br from-violet-500/5 to-transparent p-5 space-y-4 hover:border-violet-500/40 transition-colors"
+                    className="group relative rounded-2xl border border-border bg-background p-5 space-y-4"
                 >
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center">
@@ -766,7 +761,7 @@ function StorageStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
                 <p className="text-xs text-muted-foreground leading-relaxed">
                     <span className="text-foreground font-medium">Puedes cambiar esto después</span> en Configuración → Cuenta.
                     <br />
-                    Por defecto usamos almacenamiento <span className="text-blue-500 font-medium">LOCAL</span> para máxima privacidad.
+                    Por defecto usamos almacenamiento <span className="text-foreground font-medium">local</span> para máxima privacidad.
                 </p>
             </motion.div>
 

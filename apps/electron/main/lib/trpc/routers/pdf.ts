@@ -1,8 +1,63 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../trpc";
 import { supabase } from "../../supabase/client";
+import { getStorageAdapter, isLocalStorageMode } from "../../storage";
+import { detectOpenCode, OPENCODE_DEFAULT_MODEL, runOpenCodeTurn } from "../../ai/opencode-cli";
 import log from "electron-log";
 import { TRPCError } from "@trpc/server";
+
+function toFileUrl(storagePath: string): string {
+  if (/^(file|https?):/i.test(storagePath)) return storagePath;
+  const normalized = storagePath.replace(/\\/g, "/");
+  return `file://${normalized.startsWith("/") ? "" : "/"}${normalized}`;
+}
+
+function asPdfPages(value: unknown): Array<{ pageNumber: number; content: string; wordCount: number }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((page) => {
+    if (!page || typeof page !== "object") return [];
+    const record = page as { pageNumber?: unknown; content?: unknown; wordCount?: unknown };
+    if (typeof record.content !== "string") return [];
+    return [{
+      pageNumber: typeof record.pageNumber === "number" ? record.pageNumber : 0,
+      content: record.content,
+      wordCount: typeof record.wordCount === "number" ? record.wordCount : record.content.split(/\s+/).filter(Boolean).length,
+    }];
+  });
+}
+
+function searchPdfPages(
+  pages: Array<{ pageNumber: number; content: string }>,
+  query: string,
+  maxResults: number,
+) {
+  const queryLower = query.toLowerCase();
+  const results: Array<{ pageNumber: number; content: string; matchIndex: number }> = [];
+
+  for (const page of pages) {
+    const contentLower = page.content.toLowerCase();
+    let searchIndex = 0;
+
+    while (results.length < maxResults) {
+      const matchIndex = contentLower.indexOf(queryLower, searchIndex);
+      if (matchIndex === -1) break;
+
+      const start = Math.max(0, matchIndex - 100);
+      const end = Math.min(page.content.length, matchIndex + query.length + 100);
+      const context = page.content.slice(start, end);
+      results.push({
+        pageNumber: page.pageNumber,
+        content: (start > 0 ? "..." : "") + context + (end < page.content.length ? "..." : ""),
+        matchIndex,
+      });
+      searchIndex = matchIndex + 1;
+    }
+
+    if (results.length >= maxResults) break;
+  }
+
+  return results;
+}
 
 /**
  * PDF Router
@@ -62,6 +117,43 @@ export const pdfRouter = router({
       const { chatId, limit = 50, offset = 0 } = input || {};
 
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          const artifacts = await adapter.artifacts.list(chatId || null, ctx.userId);
+          const artifactPdfs: PdfSourceType[] = artifacts
+            .filter((artifact) => artifact.name.toLowerCase().endsWith(".pdf") || (artifact.type as string) === "pdf")
+            .map((artifact) => ({
+              type: "artifact" as const,
+              id: artifact.id,
+              name: artifact.name,
+              chatId: artifact.chatId || undefined,
+              metadata: { createdAt: artifact.createdAt.toISOString() },
+            }));
+
+          const filePdfs: PdfSourceType[] = [];
+          if (chatId) {
+            const files = await adapter.chatFiles.list(chatId, ctx.userId);
+            for (const file of files) {
+              const isPdf = file.contentType?.includes("pdf") || file.filename.toLowerCase().endsWith(".pdf");
+              if (!isPdf) continue;
+              filePdfs.push({
+                type: "chat_file",
+                id: file.id,
+                name: file.filename,
+                chatId: file.chatId,
+                metadata: {
+                  fileSize: file.fileSize || undefined,
+                  createdAt: file.createdAt.toISOString(),
+                  processingStatus: file.processingStatus,
+                },
+              });
+            }
+          }
+
+          const pdfs = [...artifactPdfs, ...filePdfs].slice(offset, offset + limit);
+          return { pdfs, total: artifactPdfs.length + filePdfs.length, hasMore: false };
+        }
+
         // Fetch PDF artifacts - artifacts table has: id, chat_id, user_id, type, name, content, created_at, updated_at
         // For PDF artifacts, 'content' may contain the PDF URL or data
         let artifactsQuery = supabase
@@ -201,6 +293,21 @@ export const pdfRouter = router({
     )
     .query(async ({ ctx, input }) => {
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          const file = await adapter.chatFiles.get(input.fileId, ctx.userId);
+          if (!file) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "PDF file not found",
+            });
+          }
+          return {
+            url: toFileUrl(file.storagePath),
+            expiresAt: new Date(Date.now() + input.expiresIn * 1000).toISOString(),
+          };
+        }
+
         // Get the file record
         const { data: file, error: fileError } = await supabase
           .from("chat_files")
@@ -256,6 +363,46 @@ export const pdfRouter = router({
     )
     .query(async ({ ctx, input }) => {
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          if (input.type === "artifact") {
+            const artifact = await adapter.artifacts.get(input.id, ctx.userId);
+            if (!artifact) {
+              throw new TRPCError({ code: "NOT_FOUND", message: "PDF artifact not found" });
+            }
+            const content = typeof artifact.content === "string" ? artifact.content : "";
+            return {
+              type: "artifact" as const,
+              id: artifact.id,
+              name: artifact.name,
+              url: content.startsWith("http") || content.startsWith("file:") ? content : undefined,
+              chatId: artifact.chatId || undefined,
+              metadata: { createdAt: artifact.createdAt.toISOString() },
+            };
+          }
+
+          const file = await adapter.chatFiles.get(input.id, ctx.userId);
+          if (!file) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "PDF file not found" });
+          }
+          const pages = asPdfPages(file.pages);
+          return {
+            type: "chat_file" as const,
+            id: file.id,
+            name: file.filename,
+            url: toFileUrl(file.storagePath),
+            chatId: file.chatId,
+            pageCount: pages.length || undefined,
+            pages: pages.length ? pages : undefined,
+            metadata: {
+              title: typeof file.metadata?.title === "string" ? file.metadata.title : undefined,
+              fileSize: file.fileSize || undefined,
+              createdAt: file.createdAt.toISOString(),
+              processingStatus: file.processingStatus,
+            },
+          };
+        }
+
         if (input.type === "artifact") {
           const { data: artifact, error } = await supabase
             .from("artifacts")
@@ -342,6 +489,20 @@ export const pdfRouter = router({
     )
     .query(async ({ ctx, input }) => {
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          const file = await adapter.chatFiles.get(input.fileId, ctx.userId);
+          if (!file) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "PDF file not found" });
+          }
+          const pages = asPdfPages(file.pages);
+          if (pages.length === 0) {
+            return { results: [], message: "No extracted content available for search" };
+          }
+          const results = searchPdfPages(pages, input.query, input.maxResults);
+          return { results, totalMatches: results.length, filename: file.filename };
+        }
+
         // Get the file with extracted content
         const { data: file, error } = await supabase
           .from("chat_files")
@@ -430,6 +591,49 @@ export const pdfRouter = router({
     )
     .query(async ({ ctx, input }) => {
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          const needle = input.filename.toLowerCase();
+          const matchesName = (name: string) => {
+            const lower = name.toLowerCase();
+            return lower === needle || lower.includes(needle);
+          };
+
+          if (input.chatId) {
+            const files = await adapter.chatFiles.list(input.chatId, ctx.userId);
+            const file = files.find((item) => matchesName(item.filename));
+            if (file) {
+              const pages = asPdfPages(file.pages);
+              return {
+                found: true,
+                type: "chat_file" as const,
+                id: file.id,
+                name: file.filename,
+                url: toFileUrl(file.storagePath),
+                chatId: file.chatId,
+                pageCount: pages.length || undefined,
+                pages: pages.length ? pages : undefined,
+              };
+            }
+          }
+
+          const artifacts = await adapter.artifacts.list(input.chatId || null, ctx.userId);
+          const artifact = artifacts.find((item) => matchesName(item.name));
+          if (artifact) {
+            const content = typeof artifact.content === "string" ? artifact.content : "";
+            return {
+              found: true,
+              type: "artifact" as const,
+              id: artifact.id,
+              name: artifact.name,
+              url: content.startsWith("http") || content.startsWith("file:") ? content : undefined,
+              chatId: artifact.chatId || undefined,
+            };
+          }
+
+          return { found: false };
+        }
+
         // Search in chat_files first (more likely for citations)
         let query = supabase
           .from("chat_files")
@@ -524,7 +728,27 @@ export const pdfRouter = router({
         let documentContent = "";
         let documentName = "";
 
-        if (input.sourceType === "chat_file") {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          if (input.sourceType === "chat_file") {
+            const file = await adapter.chatFiles.get(input.pdfId, ctx.userId);
+            if (!file) {
+              throw new TRPCError({ code: "NOT_FOUND", message: "PDF file not found" });
+            }
+            documentName = file.filename;
+            const pages = asPdfPages(file.pages);
+            documentContent = pages.length
+              ? pages.slice(0, 10).map((page) => `[Page ${page.pageNumber}]\n${page.content}`).join("\n\n")
+              : file.extractedContent || "";
+          } else {
+            const artifact = await adapter.artifacts.get(input.pdfId, ctx.userId);
+            if (!artifact) {
+              throw new TRPCError({ code: "NOT_FOUND", message: "PDF artifact not found" });
+            }
+            documentName = artifact.name;
+            documentContent = typeof artifact.content === "string" ? artifact.content : "";
+          }
+        } else if (input.sourceType === "chat_file") {
           // Get the chat_file with extracted content
           const { data: file, error } = await supabase
             .from("chat_files")
@@ -596,11 +820,33 @@ export const pdfRouter = router({
             "(Content extraction not available for PDF artifacts)";
         }
 
-        // Use OpenAI for the response (simplified - in production would use the AI service)
-        // For now, return a helpful message about the limitation
-        // TODO: Integrate with the existing AI router for proper responses
+        if (await detectOpenCode()) {
+          const excerpt = documentContent.replace(/\s+/g, " ").trim().slice(0, 6000);
+          try {
+            const turn = await runOpenCodeTurn({
+              model: OPENCODE_DEFAULT_MODEL,
+              prompt: [
+                "Responde en el idioma de la pregunta. Usa solo el texto del documento. Si no está, dilo. Sé breve.",
+                `Documento: ${documentName || "PDF"}`,
+                input.context?.currentPage ? `Página actual: ${input.context.currentPage}` : "",
+                input.context?.selectedText ? `Texto seleccionado: ${input.context.selectedText.slice(0, 1000)}` : "",
+                excerpt ? `Texto:\n${excerpt}` : "No hay texto extraído de este PDF.",
+                `Pregunta: ${input.query}`,
+              ].filter(Boolean).join("\n\n"),
+            });
+            return {
+              answer: turn.text || turn.error || "OpenCode no respondió.",
+              citations: [] as Array<{ pageNumber: number; text: string }>,
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "OpenCode no respondió.";
+            return {
+              answer: message,
+              citations: [] as Array<{ pageNumber: number; text: string }>,
+            };
+          }
+        }
 
-        // Simple response for now - will be enhanced with actual AI integration
         const answer = documentContent
           ? `Based on the document "${documentName}":\n\nI can see the document content. Here's what I found relevant to your question about "${input.query}":\n\nThe document contains ${input.context?.pageCount || "several"} pages of content. ${
               input.context?.currentPage

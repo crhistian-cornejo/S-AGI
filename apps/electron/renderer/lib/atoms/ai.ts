@@ -63,6 +63,7 @@ export const allModelsGroupedAtom = atom(() => {
     cerebras: getModelsByProvider('cerebras'),
     groq: getModelsByProvider('groq'),
     ollama: getModelsByProvider('ollama'),
+    opencode: getModelsByProvider('opencode'),
   }
 })
 

@@ -28,6 +28,8 @@ import {
   type MemoryScope,
 } from "@ai-sdk-tools/memory";
 import { OpenAIFileService, shouldUseAISDK, streamWithAISDK } from "../../ai";
+import { detectOpenCode, isOpenCodeInstalled } from "../../ai/opencode-cli";
+import { openCodeTitle, runOpenCodeAgent } from "../../ai/opencode-agent";
 import { canUseImageTools, getReasoningParams, usesChatCompletions, getClaudeThinkingOptions } from "../../ai/capabilities";
 import { buildAISDKToolSet } from "../../ai/tool-adapter";
 // Note: claude-agent-sdk.ts still used by agent-panel.ts for streamClaudeForAgentPanel
@@ -964,7 +966,7 @@ export const aiRouter = router({
     .query(({ input }) => {
       const chatGPTAuth = getChatGPTAuthManager();
       return {
-        availableProviders: ["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama"] as const,
+        availableProviders: ["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama", "opencode"] as const,
         availableModels: AI_MODELS,
         availableTools: getAllToolNames({
           modelId: input?.modelId,
@@ -991,7 +993,7 @@ export const aiRouter = router({
         prompt: z.string(),
         mode: z.enum(["plan", "agent"]).default("agent"),
         provider: z
-          .enum(["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama"])
+          .enum(["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama", "opencode"])
           .default("openai"),
         apiKey: z.string().optional(), // Optional for chatgpt-plus provider
         model: z.string().optional(),
@@ -1155,6 +1157,29 @@ export const aiRouter = router({
         try {
           // Determine provider and model using manifest defaults
           const provider = input.provider || "openai";
+          if (provider === "opencode") {
+            await detectOpenCode();
+            if (!isOpenCodeInstalled()) {
+              emit({ type: "error", error: "No encuentro el comando opencode. Instálalo y vuelve a abrir S-AGI." });
+              emit({ type: "finish", totalSteps: 0, usage: { promptTokens: 0, completionTokens: 0 } });
+              return;
+            }
+            const modelDef = resolveModelForProvider("opencode", input.model);
+            log.info(`[AI] OpenCode CLI agent with ${modelDef.id}`);
+            await runOpenCodeAgent({
+              prompt: input.prompt,
+              modelId: modelDef.id,
+              messages: input.messages?.map((message) => ({
+                role: message.role,
+                content: message.content,
+              })),
+              chatId: input.chatId,
+              userId: ctx.userId,
+              signal: abortController.signal,
+              emit,
+            });
+            return;
+          }
           const modelDef = resolveModelForProvider(
             provider as AIProvider,
             input.model,
@@ -3665,13 +3690,19 @@ CITATION REQUIREMENTS (MANDATORY):
     .input(
       z.object({
         prompt: z.string(),
-        provider: z.enum(["openai", "anthropic", "zai", "chatgpt-plus", "claude", "cerebras", "groq", "ollama"]).optional(),
+        provider: z.enum(["openai", "anthropic", "zai", "chatgpt-plus", "claude", "cerebras", "groq", "ollama", "opencode"]).optional(),
         apiKey: z.string().optional(),
         model: z.string().optional(),
       }),
     )
     .mutation(async ({ input }) => {
       try {
+        if (input.provider === "opencode") {
+          await detectOpenCode();
+          const title = await openCodeTitle(input.prompt, input.model);
+          return { title: title || "New Chat" };
+        }
+
         // Try to get API key from credential manager if not provided
         let apiKey = input.apiKey || "";
         const credentialManager = getCredentialManager();

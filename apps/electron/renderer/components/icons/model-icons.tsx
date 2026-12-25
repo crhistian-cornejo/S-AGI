@@ -275,6 +275,13 @@ export function ModelIcon({ provider, className, size = 16, mono = false }: Mode
       return mono ? <GroqMonoIcon className={className} size={size} /> : <GroqIcon className={className} size={size} />;
     case "ollama":
       return <OllamaIcon className={className} size={size} />;
+    case "opencode":
+      return (
+        <svg viewBox="0 0 16 16" width={size} height={size} className={className} aria-hidden>
+          <rect x="1.5" y="1.5" width="13" height="13" rx="4" fill="currentColor" opacity="0.15" />
+          <path d="M5 8.2 7.1 10.3 11.2 5.7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     default:
       return <OpenAIIcon className={className} size={size} />;
   }

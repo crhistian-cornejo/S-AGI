@@ -49,6 +49,7 @@ export const PdfDocumentList = memo(function PdfDocumentList({
   const [selectedPdf, setSelectedPdf] = useAtom(selectedPdfAtom);
   const [, setCurrentPage] = useAtom(pdfCurrentPageAtom);
   const localPdfs = useAtomValue(localPdfsAtom);
+  const { data: isLocalMode = false } = trpc.auth.isLocalMode.useQuery();
   const addLocalPdf = useSetAtom(addLocalPdfAtom);
   const removeLocalPdf = useSetAtom(removeLocalPdfAtom);
 
@@ -219,10 +220,10 @@ export const PdfDocumentList = memo(function PdfDocumentList({
           <IconFileTypePdf size={24} className="text-muted-foreground/50" />
         </div>
         <p className="text-sm font-medium text-muted-foreground">
-          No documents
+          Sin documentos
         </p>
         <p className="text-xs text-muted-foreground/70 mt-1 max-w-[180px]">
-          Upload PDFs to your chats to see them here
+          Abre un PDF o súbelo en un chat para verlo aquí
         </p>
       </div>
     );
@@ -236,8 +237,8 @@ export const PdfDocumentList = memo(function PdfDocumentList({
           <div className="flex items-center justify-between px-2 mb-1">
             <div className="flex items-center gap-1.5 h-6">
               <IconDeviceFloppy size={12} className="text-amber-500" />
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                Local
+              <span className="text-[13px] font-medium text-muted-foreground">
+                En este equipo
               </span>
             </div>
             <Tooltip>
@@ -251,7 +252,7 @@ export const PdfDocumentList = memo(function PdfDocumentList({
                   <IconPlus size={12} />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="right">Add local PDF</TooltipContent>
+              <TooltipContent side="right">Abrir un PDF</TooltipContent>
             </Tooltip>
           </div>
           <div>
@@ -271,11 +272,8 @@ export const PdfDocumentList = memo(function PdfDocumentList({
               </div>
             ) : (
               <div className="px-2 py-2.5 text-center rounded-lg bg-muted/30 mx-1">
-                <p className="text-[11px] text-muted-foreground/70">
-                  Quick view local PDFs
-                </p>
-                <p className="text-[10px] text-muted-foreground/50 mt-0.5">
-                  Session only
+                <p className="text-[13px] text-muted-foreground">
+                  Nada abierto todavía
                 </p>
               </div>
             )}
@@ -294,8 +292,8 @@ export const PdfDocumentList = memo(function PdfDocumentList({
           <div className="flex items-center px-2 mb-1">
             <div className="flex items-center gap-1.5 h-6">
               <IconCloudFilled size={12} className="text-blue-500" />
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                Cloud
+              <span className="text-[13px] font-medium text-muted-foreground">
+                {isLocalMode ? "Guardados" : "Nube"}
               </span>
               <span className="text-[10px] text-muted-foreground ml-1">
                 {cloudPdfCount}

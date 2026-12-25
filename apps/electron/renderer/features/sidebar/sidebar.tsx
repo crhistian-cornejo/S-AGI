@@ -8,7 +8,7 @@ import {
   useLayoutEffect,
 } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { ZaiIcon, CerebrasIcon, GroqIcon } from "@/components/icons/model-icons";
+import { ModelIcon, ZaiIcon, CerebrasIcon, GroqIcon } from "@/components/icons/model-icons";
 // NOTE: Gemini disabled - import { ZaiIcon, GeminiIcon } from '@/components/icons/model-icons'
 import {
   IconSettings,
@@ -62,6 +62,7 @@ import { trpc } from "@/lib/trpc";
 import {
   selectedChatIdAtom,
   currentProviderAtom,
+  selectedModelAtom,
   sidebarOpenAtom,
   selectedArtifactAtom,
   artifactPanelOpenAtom,
@@ -73,6 +74,7 @@ import {
   settingsActiveTabAtom,
   type UndoItem,
 } from "@/lib/atoms";
+import { DEFAULT_MODELS } from "@s-agi/core/types/ai";
 import { useOpenSettingsPage } from "@/features/settings/use-open-settings-page";
 import { HamburgerMenu } from "@/features/layout/hamburger-menu";
 
@@ -697,9 +699,9 @@ function ProjectFolder({
             </button>
           )}
           {chats.length === 0 && (
-            <div className="text-[11px] text-muted-foreground/50 py-2 px-2 italic">
-              No threads yet
-            </div>
+            <p className="text-[13px] text-muted-foreground py-2 px-2">
+              Todavía no hay ninguna
+            </p>
           )}
         </div>
       </CollapsibleSection>
@@ -713,6 +715,8 @@ function ProjectFolder({
 export function Sidebar() {
   const [selectedChatId, setSelectedChatId] = useAtom(selectedChatIdAtom);
   const provider = useAtomValue(currentProviderAtom);
+  const setProvider = useSetAtom(currentProviderAtom);
+  const setSelectedModel = useSetAtom(selectedModelAtom);
   const openSettingsPage = useOpenSettingsPage();
   const setSidebarOpen = useSetAtom(sidebarOpenAtom);
   const [agentPanelOpen, setAgentPanelOpen] = useAtom(agentPanelOpenAtom);
@@ -765,7 +769,9 @@ export function Sidebar() {
   // Determine connection status based on provider
   // NOTE: gemini-advanced disabled
   const isConnected =
-    provider === "chatgpt-plus"
+    provider === "opencode"
+      ? !!keyStatus?.hasOpenCode
+      : provider === "chatgpt-plus"
       ? keyStatus?.hasChatGPTPlus
       : provider === "openai"
         ? keyStatus?.hasOpenAI
@@ -778,6 +784,14 @@ export function Sidebar() {
               : provider === "claude"
               ? keyStatus?.hasClaudeCode
               : keyStatus?.hasAnthropic;
+
+  const preferredOpenCode = useRef(false);
+  useEffect(() => {
+    if (preferredOpenCode.current || !keyStatus?.hasOpenCode || isConnected) return;
+    preferredOpenCode.current = true;
+    setProvider("opencode");
+    setSelectedModel(DEFAULT_MODELS.opencode);
+  }, [keyStatus?.hasOpenCode, isConnected, setProvider, setSelectedModel]);
 
   // Fetch session
   const { data: session } = trpc.auth.getSession.useQuery(undefined, {
@@ -1143,7 +1157,7 @@ export function Sidebar() {
 
   const handleNewChat = () => {
     setActiveTab("chat");
-    createChat.mutate({ title: "New Chat" });
+    createChat.mutate({ title: "Nueva conversación" });
   };
 
   const handleChatSelect = (chatId: string) => {
@@ -1299,7 +1313,7 @@ export function Sidebar() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Gallery
+                Galería
               </TooltipContent>
             </Tooltip>
             <Tooltip>
@@ -1315,7 +1329,7 @@ export function Sidebar() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Search
+                Buscar
                 <kbd className="ml-2 pointer-events-none inline-flex h-4 select-none items-center rounded border bg-muted px-1 font-mono text-[10px] font-medium text-muted-foreground">
                   {isMacOS() ? "⌘" : "Ctrl"}K
                 </kbd>
@@ -1334,7 +1348,7 @@ export function Sidebar() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Collapse
+                Ocultar
                 <kbd className="ml-2 pointer-events-none inline-flex h-4 select-none items-center rounded border bg-muted px-1 font-mono text-[10px] font-medium text-muted-foreground">
                   {isMacOS() ? "⌘" : "Ctrl"}\
                 </kbd>
@@ -1344,38 +1358,52 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Page Navigation */}
-      <div className="px-2 pt-1 pb-2">
-        <PageNav onNewChat={handleNewChat} />
+      <div className="px-2 pt-1 pb-1">
+        <PageNav />
       </div>
 
-      <Separator className="my-1 opacity-40" />
-
-      {/* Threads header with actions */}
-      <div className="px-3 pb-1 flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Threads
+      {activeTab === "chat" ? (
+      <div className="px-2 pt-3 pb-1 flex items-center justify-between">
+        <span className="text-[13px] font-medium text-muted-foreground">
+          Conversaciones
         </span>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center">
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="p-1 text-muted-foreground/60 hover:text-foreground hover:bg-muted/30 rounded-md transition-colors"
+                className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors"
+                onClick={handleNewChat}
+                aria-label="Nueva conversación"
+              >
+                <IconPlus size={15} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Nueva conversación</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors"
                 onClick={() => {
                   setIsCreatingProject(true);
                   setTimeout(() => newProjectInputRef.current?.focus(), 50);
                 }}
+                aria-label="Nuevo proyecto"
               >
-                <IconFolderPlus size={14} />
+                <IconFolderPlus size={15} />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">New Project</TooltipContent>
+            <TooltipContent side="bottom">Nuevo proyecto</TooltipContent>
           </Tooltip>
         </div>
       </div>
+      ) : (
+        <div className="flex-1" />
+      )}
 
-      {/* Chat list with fade scroll effect */}
+      {activeTab === "chat" && (
       <FadeScrollArea
         className="flex-1 pl-2 pr-2"
         scrollViewportClassName="pr-1"
@@ -1453,7 +1481,7 @@ export function Sidebar() {
                     onPrefetchChat={prefetchChatMessages}
                     onCreateChat={() => {
                       setPendingProjectId(project.id);
-                      createChat.mutate({ title: "New Chat" });
+                      createChat.mutate({ title: "Nueva conversación" });
                     }}
                     onRenameProject={() => openRenameProjectDialog(project)}
                     onDeleteProject={() => deleteProject.mutate({ id: project.id })}
@@ -1530,6 +1558,7 @@ export function Sidebar() {
           )}
         </div>
       </FadeScrollArea>
+      )}
 
       <Dialog
         open={isRenameProjectDialogOpen}
@@ -1603,14 +1632,17 @@ export function Sidebar() {
             <CerebrasIcon className="shrink-0 text-orange-500" size={18} />
           ) : provider === "groq" ? (
             <GroqIcon className="shrink-0 text-orange-400" size={18} />
+          ) : provider === "opencode" ? (
+            <ModelIcon provider="opencode" size={18} className="shrink-0" />
           ) : (
-            // NOTE: gemini-advanced disabled
             <IconBrain size={18} className="shrink-0" />
           )}
           <div className="flex-1 min-w-0 text-left">
             <div className="flex items-center gap-1.5">
               <p className="font-medium truncate">
-                {provider === "chatgpt-plus"
+                {provider === "opencode"
+                  ? "OpenCode"
+                  : provider === "chatgpt-plus"
                   ? "ChatGPT Plus"
                   : provider === "openai"
                     ? "OpenAI"
@@ -1625,8 +1657,8 @@ export function Sidebar() {
                           : "Anthropic"}
               </p>
             </div>
-            <p className="text-[10px] text-muted-foreground leading-none">
-              {isConnected ? "Connected" : "Not configured"}
+            <p className="text-xs text-muted-foreground leading-none">
+              {isConnected ? "Conectado" : "Sin configurar"}
             </p>
           </div>
           <span

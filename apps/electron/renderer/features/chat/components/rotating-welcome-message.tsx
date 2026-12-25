@@ -4,19 +4,15 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
 const GENERIC_WELCOME_MESSAGES = [
-  "What are we building today?",
-  "Ready when you are.",
-  "Need a quick spreadsheet?",
-  "Let's make this sheet shine.",
-  "What should we tackle next?",
+  "¿Qué hoja armamos?",
+  "Cuando quieras.",
+  "Una tabla, una fórmula, un documento.",
 ];
 
 const NAMED_WELCOME_TEMPLATES = [
-  "{name}, what are we building today?",
-  "Ready when you are, {name}.",
-  "{name}, need a quick spreadsheet?",
-  "Let's make this sheet shine, {name}.",
-  "What should we tackle next, {name}?",
+  "{name}, ¿qué hoja armamos?",
+  "Cuando quieras, {name}.",
+  "{name}, una tabla o una fórmula.",
 ];
 
 const PLACEHOLDER_NAMES = new Set([

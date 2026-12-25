@@ -228,15 +228,14 @@ const EmptyState = memo(function EmptyState({
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-500/10 mb-5">
           <IconFileTypePdf size={32} className="text-red-500" />
         </div>
-        <h3 className="text-lg font-semibold mb-2">No PDF Selected</h3>
+        <h3 className="text-lg font-semibold mb-2">Ningún PDF abierto</h3>
         <p className="text-sm text-muted-foreground mb-5">
-          Select a document from the sidebar to start viewing, or upload a PDF
-          to your chats.
+          Elige un documento en la lista o abre uno de tu equipo.
         </p>
         {!sidebarOpen && (
           <Button variant="outline" onClick={onOpenSidebar} className="gap-2">
             <IconLayoutSidebar size={16} />
-            Show Documents
+            Ver documentos
           </Button>
         )}
       </div>

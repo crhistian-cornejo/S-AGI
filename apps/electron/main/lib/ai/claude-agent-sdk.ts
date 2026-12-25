@@ -217,6 +217,15 @@ function detectThinkingLevelFromPrompt(prompt: string): number | undefined {
     return undefined
 }
 
+/** Budget tokens are rejected on Claude 4.6 and later. Those models use adaptive thinking. */
+function acceptsThinkingBudget(modelId: string): boolean {
+    return (
+        modelId === 'claude-opus-4-5-20251101' ||
+        modelId === 'claude-sonnet-4-5-20250929' ||
+        modelId === 'claude-haiku-4-5-20251001'
+    )
+}
+
 /**
  * Get maxThinkingTokens - combines explicit effort setting with automatic detection
  *
@@ -306,7 +315,9 @@ export async function streamWithClaudeAgentSDK(options: ClaudeStreamingOptions):
         log.info('[Claude SDK] Starting query with prompt length:', finalPrompt.length)
         
         // Map reasoning effort to maxThinkingTokens (explicit or auto-detected from prompt)
-        const maxThinkingTokens = getMaxThinkingTokens(reasoning?.effort, finalPrompt)
+        const maxThinkingTokens = acceptsThinkingBudget(modelId)
+            ? getMaxThinkingTokens(reasoning?.effort, finalPrompt)
+            : undefined
         if (maxThinkingTokens) {
             const source = reasoning?.effort ? `explicit (${reasoning.effort})` : 'auto-detected from prompt'
             log.info(`[Claude SDK] Thinking enabled: ${maxThinkingTokens} tokens (${source})`)

@@ -59,6 +59,7 @@ import { ChatView } from "@/features/chat/chat-view";
 import { ShareSessionButton } from "@/features/chat/share-session-dialog";
 import { useOpenSettingsPage } from "@/features/settings/use-open-settings-page";
 import { TitleBar } from "./title-bar";
+import { AgentDock } from "@/features/layout/agent-dock";
 import { cn, isMacOS, isElectron } from "@/lib/utils";
 import { useAtom, useSetAtom, useAtomValue } from "jotai";
 import {
@@ -101,11 +102,6 @@ const PdfTabView = lazy(() =>
 );
 const IdeasView = lazy(() =>
   import("@/features/ideas/ideas-view").then((m) => ({ default: m.IdeasView }))
-);
-const AgentPanel = lazy(() =>
-  import("@/features/agent/agent-panel").then((m) => ({
-    default: m.AgentPanel,
-  }))
 );
 const FilesSidebar = lazy(() =>
   import("@/features/files/files-sidebar").then((m) => ({
@@ -348,7 +344,7 @@ export function MainLayout() {
           ? message.length > 30
             ? `${message.substring(0, 30)}...`
             : message
-          : "New Chat";
+          : "Nueva conversación";
       createChat.mutate({ title });
     },
     [createChat]
@@ -1151,7 +1147,7 @@ export function MainLayout() {
             {/* Sidebar - no border when alone (next to content) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 sidebarOpen ? "w-72" : "w-0 border-r-0"
               )}
             >
@@ -1264,7 +1260,7 @@ export function MainLayout() {
                 </>
               )}
 
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pb-2">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pt-2 pb-2">
                 <div className="flex-1 flex flex-col min-w-0 overflow-hidden rounded-2xl border border-sidebar-border/40 bg-sidebar">
                   {activeTab === "chat" ? <ChatView /> : <Suspense fallback={<PanelLoadingFallback />}><GalleryView /></Suspense>}
                 </div>
@@ -1275,7 +1271,7 @@ export function MainLayout() {
             {activeTab === "chat" && (
               <div
                 className={cn(
-                  "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 pt-9",
+                  "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 pt-9",
                   selectedArtifact && artifactPanelOpen
                     ? "w-[600px]"
                     : "w-0 border-l-0"
@@ -1303,7 +1299,7 @@ export function MainLayout() {
             {/* Primary Sidebar - border only when both open (line between main and page sidebar) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 sidebarOpen
                   ? excelSidebarOpen
                     ? "w-72 border-r border-sidebar-border/40"
@@ -1319,7 +1315,7 @@ export function MainLayout() {
             {/* Excel File Sidebar - no border (next to content / inside) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 excelSidebarOpen ? "w-72" : "w-0 border-r-0"
               )}
             >
@@ -1334,15 +1330,10 @@ export function MainLayout() {
             </div>
 
             {/* Main content area */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar animate-in fade-in zoom-in-95 duration-300">
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pb-2">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pt-2 pb-2">
                 <div className="flex-1 flex min-w-0 overflow-hidden rounded-2xl border border-sidebar-border/40 bg-sidebar relative">
-                  <div
-                    className={cn(
-                      "flex-1 flex flex-col min-w-0 overflow-hidden",
-                      agentPanelOpen && "pr-[320px]"
-                    )}
-                  >
+                  <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                     {/* File Header - shows when valid file is loaded (ID matches) */}
                     {currentExcelFile &&
                       currentExcelFile.id === currentExcelFileId && (
@@ -1391,15 +1382,15 @@ export function MainLayout() {
                       )}
                     {/* Scratch header when no file selected */}
                     {!currentExcelFileId && (
-                      <div className="h-10 border-b border-border/50 bg-background/50 flex items-center px-4">
+                      <div className="flex h-10 min-w-0 items-center border-b border-border/50 bg-background/50 px-4">
                         <IconTable
                           size={16}
-                          className="text-muted-foreground mr-2"
+                          className="mr-2 shrink-0 text-muted-foreground"
                         />
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <span>Hoja nueva - Guarda para crear un archivo</span>
-                          <span className="text-xs text-muted-foreground/60">
-                            • Sin guardar (local temporal)
+                        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+                          <span className="truncate">Hoja nueva</span>
+                          <span className="shrink-0 text-xs text-muted-foreground/60">
+                            Sin guardar
                           </span>
                         </div>
                       </div>
@@ -1446,24 +1437,7 @@ export function MainLayout() {
                       </div>
                     </div>
                   </div>
-                  {/* Agent Panel - GPU slide, no layout animation */}
-                  <div
-                    className={cn(
-                      "absolute right-0 top-0 h-full w-[320px] bg-sidebar border-l border-sidebar-border/40",
-                      "transition-transform transition-opacity duration-300 ease-in-out transform-gpu",
-                      agentPanelOpen
-                        ? "translate-x-0 opacity-100"
-                        : "translate-x-full opacity-0 pointer-events-none"
-                    )}
-                    inert={!agentPanelOpen || undefined}
-                    aria-hidden={!agentPanelOpen}
-                  >
-                    <div className="h-full w-[320px]">
-                      <Suspense fallback={<PanelLoadingFallback />}>
-                        <AgentPanel />
-                      </Suspense>
-                    </div>
-                  </div>
+                  <AgentDock open={agentPanelOpen} />
                 </div>
               </div>
             </div>
@@ -1479,7 +1453,7 @@ export function MainLayout() {
             {/* Primary Sidebar - border only when both open */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 sidebarOpen
                   ? docSidebarOpen
                     ? "w-72 border-r border-sidebar-border/40"
@@ -1495,7 +1469,7 @@ export function MainLayout() {
             {/* Doc File Sidebar - no border (next to content) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 docSidebarOpen ? "w-72" : "w-0 border-r-0"
               )}
             >
@@ -1510,15 +1484,10 @@ export function MainLayout() {
             </div>
 
             {/* Main content area */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar animate-in fade-in zoom-in-95 duration-300">
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pb-2">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pt-2 pb-2">
                 <div className="flex-1 flex min-w-0 overflow-hidden rounded-2xl border border-sidebar-border/40 bg-sidebar relative">
-                  <div
-                    className={cn(
-                      "flex-1 flex flex-col min-w-0 overflow-hidden",
-                      agentPanelOpen && "pr-[320px]"
-                    )}
-                  >
+                  <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                     {/* File Header - shows when valid file is loaded (ID matches) */}
                     {currentDocFile &&
                       currentDocFile.id === currentDocFileId && (
@@ -1566,17 +1535,15 @@ export function MainLayout() {
                       )}
                     {/* Scratch header when no file selected */}
                     {!currentDocFileId && (
-                      <div className="h-10 border-b border-border/50 bg-background/50 flex items-center px-4">
+                      <div className="flex h-10 min-w-0 items-center border-b border-border/50 bg-background/50 px-4">
                         <IconFileText
                           size={16}
-                          className="text-muted-foreground mr-2"
+                          className="mr-2 shrink-0 text-muted-foreground"
                         />
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <span>
-                            Documento nuevo - Guarda para crear un archivo
-                          </span>
-                          <span className="text-xs text-muted-foreground/60">
-                            • Sin guardar (local temporal)
+                        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+                          <span className="truncate">Documento nuevo</span>
+                          <span className="shrink-0 text-xs text-muted-foreground/60">
+                            Sin guardar
                           </span>
                         </div>
                       </div>
@@ -1619,24 +1586,7 @@ export function MainLayout() {
                       </Suspense>
                     </div>
                   </div>
-                  {/* Agent Panel - GPU slide, no layout animation */}
-                  <div
-                    className={cn(
-                      "absolute right-0 top-0 h-full w-[320px] bg-sidebar border-l border-sidebar-border/40",
-                      "transition-transform transition-opacity duration-300 ease-in-out transform-gpu",
-                      agentPanelOpen
-                        ? "translate-x-0 opacity-100"
-                        : "translate-x-full opacity-0 pointer-events-none"
-                    )}
-                    inert={!agentPanelOpen || undefined}
-                    aria-hidden={!agentPanelOpen}
-                  >
-                    <div className="h-full w-[320px]">
-                      <Suspense fallback={<PanelLoadingFallback />}>
-                        <AgentPanel />
-                      </Suspense>
-                    </div>
-                  </div>
+                  <AgentDock open={agentPanelOpen} />
                 </div>
               </div>
             </div>
@@ -1652,7 +1602,7 @@ export function MainLayout() {
             {/* Primary Sidebar - border only when both open */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 sidebarOpen
                   ? pdfSidebarOpen
                     ? "w-72 border-r border-sidebar-border/40"
@@ -1668,7 +1618,7 @@ export function MainLayout() {
             {/* PDF File Sidebar - no border (next to content) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 pdfSidebarOpen ? "w-72" : "w-0 border-r-0"
               )}
             >
@@ -1680,37 +1630,15 @@ export function MainLayout() {
             </div>
 
             {/* Main content area */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar animate-in fade-in zoom-in-95 duration-300">
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pb-2">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pt-2 pb-2">
                 <div className="flex-1 flex min-w-0 overflow-hidden rounded-2xl border border-sidebar-border/40 bg-sidebar relative">
-                  <div
-                    className={cn(
-                      "flex-1 flex flex-col min-w-0 overflow-hidden",
-                      agentPanelOpen && "pr-[320px]"
-                    )}
-                  >
+                  <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                     <Suspense fallback={<PanelLoadingFallback />}>
                       <PdfTabView />
                     </Suspense>
                   </div>
-                  {/* Agent Panel - GPU slide, no layout animation */}
-                  <div
-                    className={cn(
-                      "absolute right-0 top-0 h-full w-[320px] bg-sidebar border-l border-sidebar-border/40",
-                      "transition-transform transition-opacity duration-300 ease-in-out transform-gpu",
-                      agentPanelOpen
-                        ? "translate-x-0 opacity-100"
-                        : "translate-x-full opacity-0 pointer-events-none"
-                    )}
-                    inert={!agentPanelOpen || undefined}
-                    aria-hidden={!agentPanelOpen}
-                  >
-                    <div className="h-full w-[320px]">
-                      <Suspense fallback={<PanelLoadingFallback />}>
-                        <AgentPanel />
-                      </Suspense>
-                    </div>
-                  </div>
+                  <AgentDock open={agentPanelOpen} />
                 </div>
               </div>
             </div>
@@ -1725,7 +1653,7 @@ export function MainLayout() {
             {/* Primary Sidebar - border only when both open */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 sidebarOpen
                   ? notesSidebarOpen
                     ? "w-72 border-r border-sidebar-border/40"
@@ -1741,7 +1669,7 @@ export function MainLayout() {
             {/* Notes Sidebar - no border (next to content) */}
             <div
               className={cn(
-                "h-full bg-sidebar transition-all duration-300 ease-in-out overflow-hidden shrink-0 min-w-0",
+                "h-full bg-sidebar transition-[width] duration-200 ease-out overflow-hidden shrink-0 min-w-0",
                 notesSidebarOpen ? "w-72" : "w-0 border-r-0"
               )}
             >
@@ -1753,37 +1681,15 @@ export function MainLayout() {
             </div>
 
             {/* Main content area */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar animate-in fade-in zoom-in-95 duration-300">
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pb-2">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-9 bg-sidebar">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden px-2 pt-2 pb-2">
                 <div className="flex-1 flex min-w-0 overflow-hidden rounded-2xl border border-sidebar-border/40 bg-sidebar relative">
-                  <div
-                    className={cn(
-                      "flex-1 flex flex-col min-w-0 overflow-hidden",
-                      agentPanelOpen && "pr-[320px]"
-                    )}
-                  >
+                  <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                     <Suspense fallback={<PanelLoadingFallback />}>
                       <IdeasView />
                     </Suspense>
                   </div>
-                  {/* Agent Panel - GPU slide, no layout animation */}
-                  <div
-                    className={cn(
-                      "absolute right-0 top-0 h-full w-[320px] bg-sidebar border-l border-sidebar-border/40",
-                      "transition-transform transition-opacity duration-300 ease-in-out transform-gpu",
-                      agentPanelOpen
-                        ? "translate-x-0 opacity-100"
-                        : "translate-x-full opacity-0 pointer-events-none"
-                    )}
-                    inert={!agentPanelOpen || undefined}
-                    aria-hidden={!agentPanelOpen}
-                  >
-                    <div className="h-full w-[320px]">
-                      <Suspense fallback={<PanelLoadingFallback />}>
-                        <AgentPanel />
-                      </Suspense>
-                    </div>
-                  </div>
+                  <AgentDock open={agentPanelOpen} />
                 </div>
               </div>
             </div>

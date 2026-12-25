@@ -3,10 +3,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useTheme } from "next-themes";
 import {
   IconSparkles,
-  IconBrandOpenai,
-  IconBrain,
   IconArrowDown,
-  IconBolt,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 import {
@@ -68,7 +65,7 @@ import { ChatFilesPanel } from "./chat-files-panel";
 import { SnakeGame } from "./snake-game";
 import { ImageEditDialog } from "@/features/agent/image-edit-dialog";
 import { useSmoothStream, useDocumentUpload, useChatSounds } from "@/hooks";
-import { AI_MODELS } from "@s-agi/core/types/ai";
+import { AI_MODELS, DEFAULT_MODELS } from "@s-agi/core/types/ai";
 import { useMessageQueueStore } from "./stores/message-queue-store";
 import { useStreamingStatusStore } from "./stores/streaming-status-store";
 import { useSendCallbackStore } from "./stores/send-callback-store";
@@ -127,12 +124,14 @@ export function ChatView() {
   const isStreaming = useAtomValue(isStreamingAtom);
   const setIsStreaming = useSetAtom(isStreamingAtom);
   const provider = useAtomValue(currentProviderAtom);
+  const setProvider = useSetAtom(currentProviderAtom);
+  const setSelectedModel = useSetAtom(selectedModelAtom);
   const mode = useAtomValue(chatModeAtom);
   const openSettingsPage = useOpenSettingsPage();
   const selectedModel = useAtomValue(selectedModelAtom);
 
   // Smooth streaming for text (show immediately as received)
-  const smoothStream = useSmoothStream({ delayMs: 0, chunking: "word" });
+  const smoothStream = useSmoothStream({ delayMs: 32, chunking: "word" });
   const streamingText = smoothStream.displayText;
 
   // Streaming state - separate read and write atoms
@@ -277,7 +276,9 @@ export function ChatView() {
 
   // Check if API key is configured based on tRPC query
   const isConfigured =
-    provider === "openai"
+    provider === "opencode"
+      ? !!keyStatus?.hasOpenCode
+      : provider === "openai"
       ? keyStatus?.hasOpenAI
       : provider === "chatgpt-plus"
       ? keyStatus?.hasChatGPTPlus
@@ -290,6 +291,20 @@ export function ChatView() {
       : provider === "claude"
       ? keyStatus?.hasClaudeCode
       : keyStatus?.hasAnthropic;
+
+  const preferredOpenCode = useRef(false);
+  useEffect(() => {
+    if (preferredOpenCode.current || !keyStatus?.hasOpenCode) return;
+    if (provider === "opencode") {
+      preferredOpenCode.current = true;
+      return;
+    }
+    if (!isConfigured) {
+      preferredOpenCode.current = true;
+      setProvider("opencode");
+      setSelectedModel(DEFAULT_MODELS.opencode);
+    }
+  }, [keyStatus?.hasOpenCode, provider, isConfigured, setProvider, setSelectedModel]);
 
   // Fetch messages for selected chat
   const {
@@ -387,7 +402,7 @@ export function ChatView() {
   };
 
   const createFallbackChat = async () => {
-    const chat = await createChat.mutateAsync({ title: "New Chat" });
+    const chat = await createChat.mutateAsync({ title: "Nueva conversación" });
     utils.chats.list.invalidate();
     utils.chats.get.invalidate({ id: chat.id });
     setSelectedChatId(chat.id);
@@ -1520,17 +1535,17 @@ export function ChatView() {
                     },
                   });
 
-                  if (chatIdForStream === selectedChatId) {
-                    await refetchMessages();
-                  } else {
-                    utils.messages.list.invalidate({ chatId: chatIdForStream });
-                  }
-
                   // Refresh artifacts list after message is saved
                   utils.artifacts.list.invalidate({ chatId: chatIdForStream });
                 }
 
+                await smoothStream.finishStream();
                 setIsStreaming(false);
+                if (chatIdForStream === selectedChatId) {
+                  await refetchMessages();
+                } else {
+                  utils.messages.list.invalidate({ chatId: chatIdForStream });
+                }
                 setStreamingStatus(chatIdForStream, "ready"); // Sync with Zustand - ready for next message
                 smoothStream.stopStream();
                 setStreamingToolCalls([]);
@@ -2044,13 +2059,13 @@ export function ChatView() {
               <IconSparkles size={32} className="text-red-500" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold">Chat Not Found</h2>
+              <h2 className="text-xl font-semibold">Conversación no encontrada</h2>
               <p className="text-muted-foreground mt-1">
-                This chat no longer exists or you don't have access to it.
+                Esta conversación ya no está o no tienes acceso.
               </p>
             </div>
             <Button onClick={() => setSelectedChatId(null)}>
-              Create New Chat
+              Nueva conversación
             </Button>
           </div>
         </div>
@@ -2067,46 +2082,31 @@ export function ChatView() {
             <IconSparkles size={32} className="text-primary" />
           </div>
           <div>
-            <h2 className="text-xl font-semibold">Welcome to S-AGI</h2>
+            <h2 className="text-xl font-semibold">Bienvenido a S-AGI</h2>
             <p className="text-muted-foreground mt-1">
-              Create spreadsheets with AI assistance
+              Crea hojas, documentos y notas con ayuda de la IA.
             </p>
           </div>
 
           {!isConfigured && (
-            <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 p-4 text-sm">
-              <p className="text-yellow-600 dark:text-yellow-400 font-medium">
-                API Key Required
-              </p>
-              <p className="text-muted-foreground mt-1">
-                Configure your{" "}
-                {provider === "openai"
-                  ? "OpenAI"
-                  : provider === "zai"
-                  ? "Z.AI"
-                  : "Anthropic"}{" "}
-                API key to start chatting
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {provider === "opencode"
+                  ? "Instala OpenCode para que el agente pueda responder."
+                  : "Conecta un modelo en Ajustes para empezar."}
               </p>
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-3"
                 onClick={() => openSettingsPage()}
               >
-                {provider === "openai" ? (
-                  <IconBrandOpenai size={16} className="mr-2" />
-                ) : provider === "zai" ? (
-                  <IconBolt size={16} className="mr-2" />
-                ) : (
-                  <IconBrain size={16} className="mr-2" />
-                )}
-                Configure API Key
+                Abrir ajustes
               </Button>
             </div>
           )}
 
-          <p className="text-xs text-muted-foreground">
-            Select a chat from the sidebar or create a new one to get started
+          <p className="text-sm text-muted-foreground">
+            Elige una conversación o crea una nueva.
           </p>
         </div>
       </div>
@@ -2161,7 +2161,7 @@ export function ChatView() {
                 variant="outline"
                 onClick={() => openSettingsPage()}
               >
-                Configure API Key to start chatting
+                Conecta un modelo en Ajustes
               </Button>
             ) : (
               <>
@@ -2189,10 +2189,8 @@ export function ChatView() {
       {/* Messages area */}
       <div className="flex-1 relative overflow-hidden">
         {/* Top Fade Overlay */}
-        <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-[hsl(var(--chat-background))] via-[hsl(var(--chat-background)/0.8)] to-transparent pointer-events-none z-10" />
-
         <ScrollArea className="h-full w-full" ref={scrollContainerRef}>
-          <div className="pb-16 w-full overflow-hidden">
+          <div className="pt-4 pb-16 w-full">
             {/* Safe area is now handled by MainLayout */}
             <MessageList
               messages={messages || []}
@@ -2279,8 +2277,7 @@ export function ChatView() {
         </div>
       )}
 
-      {/* Input area */}
-      <div className="relative z-20">
+      <div className="relative z-20 px-4 pb-4">
         <div className="max-w-[740px] mx-auto">
           {!isConfigured ? (
             <div className="px-4 pb-4">
@@ -2289,7 +2286,7 @@ export function ChatView() {
                 variant="outline"
                 onClick={() => openSettingsPage()}
               >
-                Configure API Key to start chatting
+                Conecta un modelo en Ajustes
               </Button>
             </div>
           ) : (
@@ -2329,7 +2326,7 @@ export function ChatView() {
                     >
                       <polygon points="5 3 19 12 5 21 5 3" />
                     </svg>
-                    Implement Plan
+                    Implementar el plan
                     <Kbd className="ml-1 text-[hsl(var(--plan-mode-foreground))]/70 border-[hsl(var(--plan-mode-foreground))]/20 bg-[hsl(var(--plan-mode-foreground))]/10">
                       ⌘↵
                     </Kbd>
@@ -2377,6 +2374,11 @@ export function ChatView() {
 const autoTitleRetryDelays = [0, 3_000, 5_000, 5_000];
 const autoTitleModel = "gpt-5-nano";
 
+function resolvedTitleIsPlaceholder(title?: string | null) {
+  const value = title?.trim();
+  return !value || value === "New Chat" || value === "Nueva conversación";
+}
+
 function getFallbackTitle(userMessage: string) {
   const trimmed = userMessage.trim();
   if (!trimmed) return "New Chat";
@@ -2399,16 +2401,17 @@ async function generateAutoTitle(
         | "anthropic"
         | "zai"
         | "chatgpt-plus"
+        | "opencode"
         | undefined,
       model: autoTitleModel,
     });
 
-    const resolvedTitle =
-      result.title && result.title !== "New Chat"
-        ? result.title
-        : getFallbackTitle(userMessage);
+    const placeholder = resolvedTitleIsPlaceholder(result.title);
+    const resolvedTitle = placeholder
+      ? getFallbackTitle(userMessage)
+      : result.title;
 
-    if (!resolvedTitle || resolvedTitle === "New Chat") {
+    if (!resolvedTitle || resolvedTitleIsPlaceholder(resolvedTitle)) {
       return;
     }
 

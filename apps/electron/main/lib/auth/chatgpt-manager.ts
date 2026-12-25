@@ -31,27 +31,73 @@ const CHATGPT_CONFIG = {
     refreshIntervalMs: 50 * 60 * 1000
 }
 
-// Available ChatGPT Codex models
+// ChatGPT subscription models. Current ids follow the ChatGPT/Codex model guide.
+// Older ids stay so a saved selection still resolves.
 export const CHATGPT_CODEX_MODELS = {
+    'gpt-6.3-astra': {
+        id: 'gpt-6.3-astra',
+        name: 'GPT-6.3 Astra',
+        description: 'Flagship for hard coding, design, and research'
+    },
+    'gpt-6.2-sol': {
+        id: 'gpt-6.2-sol',
+        name: 'GPT-6.2 Sol',
+        description: 'Everyday coding, writing, and agents'
+    },
+    'gpt-6.1-terra': {
+        id: 'gpt-6.1-terra',
+        name: 'GPT-6.1 Terra',
+        description: 'Fast writing, visual understanding, and computer use'
+    },
+    'gpt-6-luna': {
+        id: 'gpt-6-luna',
+        name: 'GPT-6 Luna',
+        description: 'Efficient model for focused, high-volume tasks'
+    },
+    'gpt-6.2-astra': {
+        id: 'gpt-6.2-astra',
+        name: 'GPT-6.2 Astra',
+        description: 'Previous Astra for complex coding and research'
+    },
+    'gpt-6-astra': {
+        id: 'gpt-6-astra',
+        name: 'GPT-6 Astra',
+        description: 'Reasoning model for code, apps, and research'
+    },
+    'gpt-6.1-sol': {
+        id: 'gpt-6.1-sol',
+        name: 'GPT-6.1 Sol',
+        description: 'Earlier Sol model'
+    },
+    'gpt-6-sol': {
+        id: 'gpt-6-sol',
+        name: 'GPT-6 Sol',
+        description: 'Coding and agent workflows'
+    },
+    'chat-latest': {
+        id: 'chat-latest',
+        name: 'Chat Latest',
+        description: 'Latest Instant model used in ChatGPT'
+    },
     'gpt-5.1-codex-max': {
         id: 'gpt-5.1-codex-max',
         name: 'GPT-5.1 Codex Max',
-        description: 'Maximum capability Codex model'
+        description: 'Earlier Codex model'
     },
     'gpt-5.1-codex-mini': {
         id: 'gpt-5.1-codex-mini',
         name: 'GPT-5.1 Codex Mini',
-        description: 'Efficient Codex model'
+        description: 'Earlier efficient Codex model'
     },
     'gpt-5.2': {
         id: 'gpt-5.2',
         name: 'GPT-5.2',
-        description: 'Latest GPT model'
+        description: 'Earlier GPT model'
     },
     'gpt-5.2-codex': {
         id: 'gpt-5.2-codex',
         name: 'GPT-5.2 Codex',
-        description: 'GPT-5.2 with Codex capabilities'
+        description: 'Earlier GPT-5.2 Codex model'
     }
 }
 

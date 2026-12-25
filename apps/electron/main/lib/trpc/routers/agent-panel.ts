@@ -19,6 +19,9 @@ import {
   isProviderAvailable,
 } from "../../ai/providers";
 import { streamClaudeForAgentPanel } from "../../ai/claude-agent-sdk";
+import { detectOpenCode } from "../../ai/opencode-cli";
+import { runOpenCodeAgent } from "../../ai/opencode-agent";
+import type { AIStreamEvent } from "@s-agi/core/types/ai";
 import { getClaudeCodeAuthManager } from "../../auth/claude-code-manager";
 import { getSecureApiKeyStore } from "../../auth/api-key-store";
 import {
@@ -158,7 +161,7 @@ export const agentPanelRouter = router({
         tabType: z.enum(["excel", "doc", "pdf", "ideas"]),
         prompt: z.string(),
         provider: z
-          .enum(["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama"])
+          .enum(["openai", "chatgpt-plus", "zai", "claude", "cerebras", "groq", "ollama", "opencode"])
           .default("openai"),
         modelId: z.string().optional(),
         messages: z
@@ -231,6 +234,66 @@ export const agentPanelRouter = router({
       activeAgentStreams.set(sessionId, abortController);
 
       try {
+        if (provider === "opencode") {
+          await detectOpenCode();
+          if (!isProviderAvailable("opencode")) {
+            emitAgentEvent(sessionId, {
+              type: "error",
+              error: "No encuentro el comando opencode. Instálalo y vuelve a abrir S-AGI.",
+            });
+            return { success: false };
+          }
+          const bits = [
+            context?.fileName ? `Archivo abierto: ${context.fileName}` : "",
+            context?.fileId ? `artifactId: ${context.fileId}` : "",
+            context?.workbookId ? `artifactId: ${context.workbookId}` : "",
+            context?.documentId ? `artifactId: ${context.documentId}` : "",
+            context?.selectedRange ? `Rango seleccionado: ${context.selectedRange}` : "",
+            context?.selectedText ? `Texto seleccionado: ${context.selectedText}` : "",
+          ].filter(Boolean);
+          await runOpenCodeAgent({
+            prompt,
+            modelId: modelId || DEFAULT_MODELS.opencode,
+            messages,
+            chatId: sessionId,
+            userId: ctx.userId,
+            contextNote: bits.join("\n"),
+            signal: abortController.signal,
+            emit: (event: AIStreamEvent) => {
+              if (event.type === "text-delta") {
+                emitAgentEvent(sessionId, { type: "text-delta", delta: event.delta });
+              } else if (event.type === "text-done") {
+                emitAgentEvent(sessionId, { type: "text-done", text: event.text });
+              } else if (event.type === "tool-call-start") {
+                emitAgentEvent(sessionId, {
+                  type: "tool-call-start",
+                  toolName: event.toolName,
+                  toolCallId: event.toolCallId,
+                  args: event.args,
+                });
+              } else if (event.type === "tool-result") {
+                emitAgentEvent(sessionId, {
+                  type: "tool-call-done",
+                  toolName: event.toolName,
+                  toolCallId: event.toolCallId,
+                  result: event.result,
+                });
+              } else if (event.type === "error") {
+                emitAgentEvent(sessionId, { type: "error", error: event.error });
+              } else if (event.type === "finish") {
+                emitAgentEvent(sessionId, {
+                  type: "finish",
+                  usage: event.usage
+                    ? { promptTokens: event.usage.promptTokens, completionTokens: event.usage.completionTokens }
+                    : undefined,
+                });
+              }
+            },
+          });
+          activeAgentStreams.delete(sessionId);
+          return { success: true };
+        }
+
         // Get model and provider
         const selectedModelId = modelId || DEFAULT_MODELS[provider];
         const modelDef = getModelById(selectedModelId);

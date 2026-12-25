@@ -207,16 +207,16 @@ export function GalleryView() {
                 <h2 className="font-semibold tracking-tight shrink-0">Gallery</h2>
                 <span
                     className={cn(
-                        "text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider shrink-0",
+                        "text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0",
                         isLocalMode
                             ? "bg-blue-500/10 text-blue-600"
                             : "bg-violet-500/10 text-violet-600"
                     )}
                 >
-                    {isLocalMode ? "LOCAL" : "CLOUD"}
+                    {isLocalMode ? "Local" : "Nube"}
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold uppercase tracking-wider shrink-0">
-                    {images.length} items
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0">
+                    {images.length}
                 </span>
                 {isLocalMode && (
                     <span className="text-[11px] text-muted-foreground shrink-0">

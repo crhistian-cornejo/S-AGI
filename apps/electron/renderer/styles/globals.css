@@ -122,18 +122,10 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Optimize commonly animated elements */
-  button,
-  [role="button"],
-  [data-state],
-  .transition,
-  .animate-in,
-  .animate-out {
-    will-change: transform, opacity;
-  }
+  /* Do not promote every control to its own layer. Animate only the dock and rows. */
 
   :root {
-    --font-family: "Inter", system-ui, -apple-system, sans-serif;
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
     --font-size-primary: 15px;
     --font-size-secondary: 14px;
     font-size: var(--font-size-primary);
@@ -1474,5 +1466,89 @@ input[type="checkbox"].task-list-item-checkbox:checked {
   .react-pdf__Page {
     box-shadow: none;
     page-break-after: always;
+  }
+}
+
+/* Agent dock: the column takes real width. Only opacity and a short slide run. */
+.agent-dock {
+  flex: 0 0 0px;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  background: hsl(var(--sidebar-background));
+}
+
+.agent-dock.is-open {
+  flex-basis: 320px;
+  width: 320px;
+  pointer-events: auto;
+  border-left: 1px solid hsl(var(--sidebar-border) / 0.4);
+}
+
+.agent-dock-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 320px;
+  opacity: 0;
+  transform: translateX(6px);
+}
+
+.agent-dock.is-open .agent-dock-pane {
+  opacity: 1;
+  transform: none;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+.prompt-row {
+  animation: prompt-row-in 180ms ease-out both;
+}
+
+.stream-word {
+  display: inline;
+  animation: stream-word-in 140ms ease-out both;
+}
+
+@keyframes stream-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.12em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes prompt-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 0.8s !important;
+    animation-iteration-count: infinite !important;
   }
 }

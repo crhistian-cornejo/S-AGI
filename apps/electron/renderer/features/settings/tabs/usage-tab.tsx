@@ -23,7 +23,7 @@ export function UsageTab() {
                 : "bg-green-500/10 text-green-500 border-green-500/20"
             )}
           >
-            {isLocal ? "LOCAL USAGE" : "CLOUD USAGE"}
+            {isLocal ? "Uso local" : "Uso en la nube"}
           </Badge>
         </div>
         <p className="text-sm text-foreground/70">

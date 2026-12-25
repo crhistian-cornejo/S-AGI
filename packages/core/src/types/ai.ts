@@ -11,7 +11,7 @@ import { z } from 'zod'
  * - 'zai': Z.AI Coding Plan (GLM models via OpenAI-compatible endpoint)
  * - 'claude': Claude Pro/Max via OAuth (uses subscription)
  */
-export type AIProvider = 'openai' | 'chatgpt-plus' | 'zai' | 'claude' | 'cerebras' | 'groq' | 'ollama'
+export type AIProvider = 'openai' | 'chatgpt-plus' | 'zai' | 'claude' | 'cerebras' | 'groq' | 'ollama' | 'opencode'
 
 /**
  * - 'none': No reasoning (GPT-5.2, lowest latency)
@@ -88,10 +88,155 @@ export interface ModelDefinition {
 }
 
 /**
+ * Text models published for 2026.
+ * Ids and context windows come from the OpenAI model catalog and the ChatGPT/Codex model guide.
+ * API entries use a `-openai` catalog id so they do not collide with the subscription id.
+ */
+const GPT_2026: Array<{
+    id: string
+    name: string
+    description: string
+    contextWindow?: number
+    supportsReasoning?: boolean
+    defaultReasoningEffort?: ReasoningEffort
+}> = [
+    {
+        id: 'gpt-6.3-astra',
+        name: 'GPT-6.3 Astra',
+        description: 'Flagship for hard coding, design, and research',
+        contextWindow: 1050000,
+    },
+    {
+        id: 'gpt-6.2-sol',
+        name: 'GPT-6.2 Sol',
+        description: 'Everyday coding, writing, and agents',
+        contextWindow: 1050000,
+    },
+    {
+        id: 'gpt-6.1-terra',
+        name: 'GPT-6.1 Terra',
+        description: 'Fast writing, visual understanding, and computer use',
+    },
+    {
+        id: 'gpt-6-luna',
+        name: 'GPT-6 Luna',
+        description: 'Efficient model for focused, high-volume tasks',
+        contextWindow: 1050000,
+        defaultReasoningEffort: 'high',
+    },
+    {
+        id: 'gpt-6.2-astra',
+        name: 'GPT-6.2 Astra',
+        description: 'Previous Astra for complex coding and research',
+    },
+    {
+        id: 'gpt-6-astra',
+        name: 'GPT-6 Astra',
+        description: 'Reasoning model for code, apps, and research',
+    },
+    {
+        id: 'gpt-6.1-sol',
+        name: 'GPT-6.1 Sol',
+        description: 'Earlier Sol model',
+    },
+    {
+        id: 'gpt-6-sol',
+        name: 'GPT-6 Sol',
+        description: 'Coding and agent workflows',
+    },
+    {
+        id: 'chat-latest',
+        name: 'Chat Latest',
+        description: 'Latest Instant model used in ChatGPT',
+        contextWindow: 400000,
+        supportsReasoning: false,
+    },
+]
+
+const GPT_2026_API_ONLY: typeof GPT_2026 = [
+    { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol', description: 'GPT-5.6 flagship for complex professional work' },
+    { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra', description: 'GPT-5.6 model that balances intelligence and cost' },
+    { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna', description: 'GPT-5.6 model for cost-sensitive workloads' },
+    { id: 'gpt-5.5', name: 'GPT-5.5', description: 'Coding and professional work' },
+    { id: 'gpt-5.5-pro', name: 'GPT-5.5 Pro', description: 'More precise GPT-5.5 responses' },
+    { id: 'gpt-5.4', name: 'GPT-5.4', description: 'Affordable model for coding and professional work' },
+    { id: 'gpt-5.4-pro', name: 'GPT-5.4 Pro', description: 'More precise GPT-5.4 responses' },
+    { id: 'gpt-5.4-mini', name: 'GPT-5.4 Mini', description: 'Mini model for coding, computer use, and subagents' },
+    { id: 'gpt-5.2-pro', name: 'GPT-5.2 Pro', description: 'More precise GPT-5.2 responses' },
+]
+
+function gptTextModel(
+    spec: (typeof GPT_2026)[number],
+    provider: 'openai' | 'chatgpt-plus',
+): ModelDefinition {
+    const catalogId = provider === 'openai' ? `${spec.id}-openai` : spec.id
+    return {
+        id: catalogId,
+        provider,
+        name: spec.name,
+        description: provider === 'chatgpt-plus' ? `${spec.description} (ChatGPT Plus)` : `${spec.description} (OpenAI API)`,
+        ...(spec.contextWindow ? { contextWindow: spec.contextWindow } : {}),
+        supportsImages: true,
+        supportsTools: true,
+        supportsNativeWebSearch: true,
+        supportsCodeInterpreter: true,
+        supportsFileSearch: true,
+        supportsReasoning: spec.supportsReasoning !== false,
+        ...(spec.supportsReasoning === false ? {} : { defaultReasoningEffort: spec.defaultReasoningEffort ?? 'medium' }),
+        ...(provider === 'chatgpt-plus' ? { includedInSubscription: true } : { modelIdForApi: spec.id }),
+    }
+}
+
+function claudeTextModel(
+    id: string,
+    name: string,
+    description: string,
+    contextWindow = 1000000,
+): ModelDefinition {
+    return {
+        id,
+        provider: 'claude',
+        name,
+        description,
+        contextWindow,
+        supportsImages: true,
+        supportsTools: true,
+        supportsReasoning: true,
+        defaultReasoningEffort: 'medium',
+        includedInSubscription: true,
+    }
+}
+
+const CHATGPT_PLUS_2026 = Object.fromEntries(
+    GPT_2026.map((spec) => [spec.id, gptTextModel(spec, 'chatgpt-plus')]),
+) as Record<string, ModelDefinition>
+
+const OPENAI_2026 = Object.fromEntries(
+    [...GPT_2026, ...GPT_2026_API_ONLY].map((spec) => [`${spec.id}-openai`, gptTextModel(spec, 'openai')]),
+) as Record<string, ModelDefinition>
+
+const CLAUDE_2026 = {
+    'claude-opus-5-6': claudeTextModel('claude-opus-5-6', 'Claude Opus 5.6', 'Flagship for long-running coding and knowledge work'),
+    'claude-sonnet-5-6': claudeTextModel('claude-sonnet-5-6', 'Claude Sonnet 5.6', 'Best combination of speed and intelligence'),
+    'claude-fable-5-2': claudeTextModel('claude-fable-5-2', 'Claude Fable 5.2', 'Demanding reasoning and long-horizon work'),
+    'claude-haiku-5-5': claudeTextModel('claude-haiku-5-5', 'Claude Haiku 5.5', 'Fast model for classification, extraction, and routing'),
+    'claude-opus-5-5': claudeTextModel('claude-opus-5-5', 'Claude Opus 5.5', 'Previous Opus generation'),
+    'claude-opus-5': claudeTextModel('claude-opus-5', 'Claude Opus 5', 'Opus 5'),
+    'claude-opus-4-8': claudeTextModel('claude-opus-4-8', 'Claude Opus 4.8', 'Opus 4.8'),
+    'claude-opus-4-7': claudeTextModel('claude-opus-4-7', 'Claude Opus 4.7', 'Opus 4.7'),
+    'claude-opus-4-6': claudeTextModel('claude-opus-4-6', 'Claude Opus 4.6', 'Opus 4.6'),
+    'claude-sonnet-5-5': claudeTextModel('claude-sonnet-5-5', 'Claude Sonnet 5.5', 'Previous Sonnet generation'),
+    'claude-sonnet-5': claudeTextModel('claude-sonnet-5', 'Claude Sonnet 5', 'Sonnet 5'),
+    'claude-sonnet-4-6': claudeTextModel('claude-sonnet-4-6', 'Claude Sonnet 4.6', 'Sonnet 4.6'),
+    'claude-haiku-4-5': claudeTextModel('claude-haiku-4-5', 'Claude Haiku 4.5', 'Fast Haiku 4.5', 200000),
+} as const satisfies Record<string, ModelDefinition>
+
+/**
  * All available AI models with metadata
  * GPT-5 family with full Responses API support
  */
 export const AI_MODELS: Record<string, ModelDefinition> = {
+    ...OPENAI_2026,
     // ========================================================================
     // GPT-5 Family - Full flagship models with all capabilities
     // ========================================================================
@@ -142,6 +287,7 @@ export const AI_MODELS: Record<string, ModelDefinition> = {
     // ChatGPT Plus/Pro Models (via Codex OAuth - included in subscription)
     // These models use the ChatGPT subscription, no per-token cost
     // ========================================================================
+    ...CHATGPT_PLUS_2026,
     'gpt-5.1-codex-max': {
         id: 'gpt-5.1-codex-max',
         provider: 'chatgpt-plus',
@@ -176,7 +322,7 @@ export const AI_MODELS: Record<string, ModelDefinition> = {
         id: 'gpt-5.2',
         provider: 'chatgpt-plus',
         name: 'GPT-5.2',
-        description: 'Latest GPT model (ChatGPT Plus)',
+        description: 'Earlier GPT model (ChatGPT Plus)',
         contextWindow: 256000,
         supportsImages: true,
         supportsTools: true,
@@ -442,8 +588,9 @@ export const AI_MODELS: Record<string, ModelDefinition> = {
 
     // ========================================================================
     // Claude Models (via OAuth - included in Pro/Max subscription)
-    // These models use the Claude Pro/Max subscription
+    // Current ids: https://platform.claude.com/docs/en/about-claude/models/overview
     // ========================================================================
+    ...CLAUDE_2026,
     'claude-opus-4-5-20251101': {
         id: 'claude-opus-4-5-20251101',
         provider: 'claude',
@@ -481,6 +628,109 @@ export const AI_MODELS: Record<string, ModelDefinition> = {
     },
 
     // ========================================================================
+    // OpenCode — free models from the local CLI (`opencode models`)
+    // ========================================================================
+    'opencode/deepseek-v4.1-flash-free': {
+        id: 'opencode/deepseek-v4.1-flash-free',
+        provider: 'opencode',
+        name: 'DeepSeek V4.1 Flash',
+        description: 'Modelo gratis de OpenCode, el mismo que usa Bruh por defecto',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/mimo-v2.6-flash-free': {
+        id: 'opencode/mimo-v2.6-flash-free',
+        provider: 'opencode',
+        name: 'MiMo V2.6 Flash',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/nemotron-3.5-lightning-free': {
+        id: 'opencode/nemotron-3.5-lightning-free',
+        provider: 'opencode',
+        name: 'Nemotron 3.5 Lightning',
+        description: 'Modelo gratis y rápido de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/nemotron-3.5-super-vl-free': {
+        id: 'opencode/nemotron-3.5-super-vl-free',
+        provider: 'opencode',
+        name: 'Nemotron 3.5 Super VL',
+        description: 'Modelo gratis de OpenCode con visión',
+        contextWindow: 128000,
+        supportsImages: true,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/big-pickle': {
+        id: 'opencode/big-pickle',
+        provider: 'opencode',
+        name: 'Big Pickle',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/hy4-flash-free': {
+        id: 'opencode/hy4-flash-free',
+        provider: 'opencode',
+        name: 'HY4 Flash',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/flint-v1.1-free': {
+        id: 'opencode/flint-v1.1-free',
+        provider: 'opencode',
+        name: 'Flint V1.1',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/iceman-free': {
+        id: 'opencode/iceman-free',
+        provider: 'opencode',
+        name: 'Iceman',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+    'opencode/muse-ember-1.1-free': {
+        id: 'opencode/muse-ember-1.1-free',
+        provider: 'opencode',
+        name: 'Muse Ember 1.1',
+        description: 'Modelo gratis de OpenCode',
+        contextWindow: 128000,
+        supportsImages: false,
+        supportsTools: true,
+        supportsReasoning: false,
+        includedInSubscription: true,
+    },
+
+    // ========================================================================
     // Ollama Models — 100% dynamic, discovered at runtime via `ollama serve`
     // No hardcoded models here. See `listOllamaModels` tRPC endpoint.
     // ========================================================================
@@ -490,13 +740,14 @@ export const AI_MODELS: Record<string, ModelDefinition> = {
  * Default models per provider
  */
 export const DEFAULT_MODELS: Record<AIProvider, string> = {
-    openai: 'gpt-5.2-openai',
-    'chatgpt-plus': 'gpt-5.1-codex-max',
+    openai: 'gpt-6.3-astra-openai',
+    'chatgpt-plus': 'gpt-6.3-astra',
     zai: 'GLM-4.7-Flash',
-    claude: 'claude-sonnet-4-5-20250929',
+    claude: 'claude-sonnet-5-6',
     cerebras: 'gpt-oss-120b',
     groq: 'groq-gpt-oss-120b',
-    ollama: ''
+    ollama: '',
+    opencode: 'opencode/deepseek-v4.1-flash-free',
 }
 
 /**

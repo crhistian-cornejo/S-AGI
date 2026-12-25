@@ -69,8 +69,8 @@ export const getAgentMessagesAtom = (tabType: string) =>
 export const agentPanelConfigAtom = atomWithStorage<AgentPanelConfig>(
   'agent-panel-config',
   {
-    provider: 'openai',
-    modelId: 'gpt-5-mini',
+    provider: 'opencode',
+    modelId: 'opencode/deepseek-v4.1-flash-free',
   }
 )
 

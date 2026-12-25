@@ -498,7 +498,7 @@ function SpaceSection({
         ) : (
           <IconFolder size={14} className="text-muted-foreground/60 shrink-0" />
         )}
-        <span className="flex-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+        <span className="flex-1 text-[11px] font-semibold text-muted-foreground truncate">
           {space.name}
         </span>
         <DropdownMenu>
@@ -538,7 +538,7 @@ function SpaceSection({
           <button
             type="button"
             onClick={() => onCreatePage(space.id)}
-            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors mt-1"
+            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-muted-foregroundhover:text-foreground hover:bg-accent/50 transition-colors mt-1"
           >
             <IconPlus size={12} />
             <span>Add content</span>
@@ -1047,7 +1047,7 @@ export function NotesSidebar() {
               {/* Favorites */}
               {favorites.length > 0 && (
                 <div className="mb-3">
-                  <div className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  <div className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
                     Favorites
                   </div>
                   <div className="space-y-0.5">
@@ -1080,7 +1080,7 @@ export function NotesSidebar() {
               {!searchQuery && (
                 <div className="mb-3">
                   <div className="flex items-center justify-between px-2 py-1.5 group">
-                    <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    <div className="text-[11px] font-semibold text-muted-foreground">
                       Private
                     </div>
                     <DropdownMenu>

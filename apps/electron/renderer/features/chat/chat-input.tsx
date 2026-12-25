@@ -597,26 +597,26 @@ export const ChatInput = memo(function ChatInput({
     if (!isLoading) return "";
     // File search takes priority (more specific - searching uploaded documents)
     if (activeFileSearch) {
-      return "Searching Knowledge Base";
+      return "Buscando en tus archivos";
     }
     if (activeWebSearch?.query) {
-      return truncate(`Web: ${activeWebSearch.query}`);
+      return truncate(activeWebSearch.query);
     }
     if (activeWebSearch) {
-      return "Searching the web";
+      return "Buscando";
     }
     if (activeTool) {
-      return truncate(`Running ${formatToolName(activeTool.name)}`);
+      return truncate(formatToolName(activeTool.name));
     }
     if (isReasoning || streamingReasoning) {
-      return "Thinking";
+      return "Pensando";
     }
     if (streamingText && streamingText.length > 0) {
-      return "Streaming";
+      return "Escribiendo";
     }
     // File search completion takes priority
     if (latestFileSearchDone) {
-      return "Documents searched";
+      return "Documentos revisados";
     }
     if (latestWebSearchDone?.action === "open_page") {
       return "Opening page";
@@ -699,11 +699,11 @@ export const ChatInput = memo(function ChatInput({
             : "opacity-0 translate-y-4 pointer-events-none",
         )}
       >
-        <div className="flex items-center gap-3 px-4 py-1.5 rounded-t-2xl bg-background/90 backdrop-blur-3xl border border-border border-b-transparent shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.5)] min-w-[140px]">
+        <div className="flex items-center gap-3 px-4 py-1.5 min-w-[140px]">
           <AnimatedLogo className="w-3.5 h-3.5" />
           <TextShimmer
             as="span"
-            className="text-[10px] font-black tracking-[0.25em] uppercase italic"
+            className="text-[13px] font-medium"
             duration={1.5}
             spread={1.5}
           >
@@ -715,9 +715,8 @@ export const ChatInput = memo(function ChatInput({
       {/* Main Input Container */}
       <div
         className={cn(
-          "relative flex flex-col bg-background/50 backdrop-blur-xl rounded-[24px] border border-border shadow-2xl transition-all duration-300 group px-2 pt-2 pb-2",
-          "focus-within:border-primary/40 focus-within:ring-4 focus-within:ring-primary/5",
-          isDragOver && "border-primary/50 ring-4 ring-primary/10",
+          "relative flex flex-col bg-muted/40 rounded-[20px] border border-foreground/10 shadow-none transition-colors duration-200 group px-2 pt-2 pb-2",
+          isDragOver && "outline outline-1 outline-foreground/20",
           isLoading && "pb-3",
         )}
       >
@@ -805,7 +804,7 @@ export const ChatInput = memo(function ChatInput({
         {/* Drop overlay */}
         {isDragOver && (
           <div className="absolute inset-0 bg-primary/5 rounded-[24px] flex items-center justify-center z-10 pointer-events-none">
-            <p className="text-sm font-medium text-primary">Drop images here</p>
+            <p className="text-sm font-medium text-primary">Suelta las imágenes</p>
           </div>
         )}
 
@@ -818,10 +817,10 @@ export const ChatInput = memo(function ChatInput({
             onPaste={handlePaste}
             placeholder={
               isImageMode
-                ? "Describe the image you want to generate..."
+                ? "Describe la imagen que quieres"
                 : mentionableDocuments.length > 0
-                  ? "Type a message... (@ to mention a document)"
-                  : "Type a message..."
+                  ? "Escribe aquí. @ menciona un documento"
+                  : "Escribe un mensaje"
             }
             className="w-full bg-transparent resize-none outline-none text-[15px] leading-relaxed min-h-[60px] max-h-[400px] pt-2 pb-2 px-3 placeholder:text-muted-foreground/40 transition-all font-normal relative z-20"
             rows={1}
@@ -850,7 +849,7 @@ export const ChatInput = memo(function ChatInput({
                         )}
                       >
                         <IconSparkles size={14} />
-                        Agent
+                        Agente
                       </button>
                       <button
                         type="button"
@@ -1230,8 +1229,8 @@ export const ChatInput = memo(function ChatInput({
                       ? "bg-foreground text-background hover:bg-foreground/90"
                       : canSend
                         ? isPlanMode
-                          ? "bg-[hsl(var(--plan-mode))] text-[hsl(var(--plan-mode-foreground))] hover:bg-[hsl(var(--plan-mode))]/90 shadow-lg shadow-[hsl(var(--plan-mode))]/20"
-                          : "bg-foreground text-background hover:bg-foreground/90 shadow-lg shadow-foreground/10"
+                          ? "bg-[hsl(var(--plan-mode))] text-[hsl(var(--plan-mode-foreground))] hover:bg-[hsl(var(--plan-mode))]/90"
+                          : "bg-foreground text-background hover:bg-foreground/90"
                         : "bg-muted text-muted-foreground/40 cursor-not-allowed",
                   )}
                   onClick={isLoading ? onStop : handleSend}

@@ -12,6 +12,7 @@ import { getCerebrasAuthManager } from "../../auth/cerebras-manager";
 import { getGroqAuthManager } from "../../auth/groq-manager";
 import { getSecureApiKeyStore } from "../../auth/api-key-store";
 import { invalidateProviderRegistry } from "../../ai/providers";
+import { detectOpenCode } from "../../ai/opencode-cli";
 import { supabase } from "../../supabase/client";
 import os from "os";
 import { app, shell } from "electron";
@@ -30,6 +31,7 @@ export const settingsRouter = router({
     const status = await manager.getAllStatus();
     const chatGPTAuth = getChatGPTAuthManager();
     const claudeCodeAuth = getClaudeCodeAuthManager();
+    const hasOpenCode = await detectOpenCode();
 
     return {
       // New secure credential manager
@@ -39,6 +41,7 @@ export const settingsRouter = router({
       hasCerebras: status.hasCerebrasKey,
       hasGroq: status.hasGroqKey,
       hasOllama: true, // Ollama is local, always available (no API key needed)
+      hasOpenCode,
       hasClaudeOAuth: status.hasClaudeOAuth,
       isClaudeTokenExpired: status.isClaudeTokenExpired,
       hasChatGPTOAuth: status.hasChatGPTOAuth,

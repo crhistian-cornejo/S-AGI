@@ -26,7 +26,7 @@ function mapLocalChatToSnakeCase(chat: {
   return {
     id: chat.id,
     user_id: chat.userId,
-    title: chat.title || "New Chat",
+    title: chat.title || "Nueva conversación",
     archived: chat.archived,
     pinned: chat.pinned,
     project_id: chat.projectId || null,
@@ -971,6 +971,24 @@ export const chatsRouter = router({
     )
     .query(async ({ ctx, input }) => {
       try {
+        if (isLocalStorageMode()) {
+          const adapter = await getStorageAdapter();
+          const chats = await adapter.chats.listAll!({ includeArchived: true });
+          return chats
+            .filter((chat) => chat.sourceType === input.sourceType)
+            .map((chat) => ({
+              ...mapLocalChatToSnakeCase(chat),
+              isLocal: true,
+              meta: {
+                spreadsheets: 0,
+                documents: 0,
+                hasCode: false,
+                hasImages: false,
+                messageCount: 0,
+              },
+            }));
+        }
+
         const { data, error } = await supabase
           .from("chats")
           .select("*")

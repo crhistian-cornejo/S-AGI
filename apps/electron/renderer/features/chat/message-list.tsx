@@ -32,6 +32,7 @@ import {
 import { getModelById } from "@s-agi/core/types/ai";
 import { ModelIcon } from "@/components/icons/model-icons";
 import { ChatMarkdownRenderer } from "@/components/chat-markdown-renderer";
+import { StreamingReveal } from "@/components/streaming-reveal";
 import { CitationsFooter } from "@/components/inline-citation";
 import { MessageAttachments } from "@/components/message-attachments";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ function UsageBadge() {
           : "bg-green-500/10 text-green-500 border-green-500/20"
       )}
     >
-      {isLocal ? "LOCAL" : "CLOUD"}
+      {isLocal ? "Local" : "Nube"}
     </Badge>
   );
 }
@@ -99,6 +100,8 @@ const MODEL_PRICING: Record<string, { input: number; output: number }> = {
   "gpt-5-nano": { input: 0.05, output: 0.4 },
   "gpt-4o-mini": { input: 0.15, output: 0.6 },
   "gpt-5.2-openai": { input: 1.75, output: 14 },
+  "gpt-6.3-astra-openai": { input: 8, output: 40 },
+  "chat-latest-openai": { input: 5, output: 30 },
   // ChatGPT Plus / Codex (included in subscription)
   "gpt-5.1-codex-max": { input: 0, output: 0 },
   "gpt-5.1-codex-mini": { input: 0, output: 0 },
@@ -907,10 +910,9 @@ export const MessageList = memo(function MessageList({
 
                 {streamingText && (
                   <div className="prose-container relative w-full overflow-hidden">
-                    <ChatMarkdownRenderer
+                    <StreamingReveal
                       content={streamingText}
                       size="md"
-                      isAnimating
                       documentCitations={streamingDocumentCitations}
                     />
                     <span className="inline-block w-1.5 h-4 bg-primary/40 animate-pulse ml-1 align-middle rounded-sm" />
@@ -1172,7 +1174,7 @@ const MessageItem = memo(function MessageItem({
               />
             </div>
           ) : (
-            <div className="max-w-[100%] bg-primary text-primary-foreground rounded-[24px] rounded-br-[4px] px-5 py-3 transition-all hover:bg-primary/90 shadow-sm">
+            <div className="w-fit max-w-[32rem] bg-primary text-primary-foreground rounded-[20px] rounded-br-[6px] px-4 py-2">
               <p className="text-[15px] whitespace-pre-wrap leading-relaxed break-words">
                 {content}
               </p>

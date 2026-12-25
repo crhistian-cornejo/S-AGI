@@ -29,6 +29,7 @@ type ApiKeyStatus = {
   hasCerebras?: boolean;
   hasGroq?: boolean;
   hasOllama?: boolean;
+  hasOpenCode?: boolean;
   hasChatGPTPlus?: boolean;
   hasClaudeCode?: boolean;
 };
@@ -52,6 +53,7 @@ interface ProviderMeta {
 }
 
 const PROVIDER_ORDER: AIProvider[] = [
+  "opencode",
   "chatgpt-plus",
   "openai",
   "claude",
@@ -69,6 +71,7 @@ const PROVIDER_META: Record<AIProvider, ProviderMeta> = {
   cerebras: { label: "Cerebras", tier: "Pay per use" },
   groq: { label: "Groq", tier: "Pay per use", monoIcon: true },
   ollama: { label: "Ollama", tier: "Local" },
+  opencode: { label: "OpenCode", tier: "Local" },
 };
 
 function formatContextWindow(tokens?: number) {
@@ -94,6 +97,8 @@ function isProviderEnabled(provider: AIProvider, keyStatus?: ApiKeyStatus) {
       return !!keyStatus?.hasGroq;
     case "ollama":
       return keyStatus?.hasOllama !== false;
+    case "opencode":
+      return !!keyStatus?.hasOpenCode;
     default:
       return false;
   }
@@ -265,6 +270,7 @@ export const ModelSelector = memo(function ModelSelector({
       cerebras: allModelsGrouped.cerebras || [],
       groq: allModelsGrouped.groq || [],
       ollama: ollamaModels,
+      opencode: allModelsGrouped.opencode || [],
     } as Record<AIProvider, ModelDefinition[]>;
   }, [allModelsGrouped, ollamaModels]);
 

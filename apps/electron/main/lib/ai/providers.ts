@@ -1,4 +1,4 @@
-import { createProviderRegistry, customProvider } from 'ai'
+import { createProviderRegistry } from 'ai'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createAnthropic } from '@ai-sdk/anthropic'
@@ -14,6 +14,7 @@ import { getCerebrasAuthManager } from '../auth/cerebras-manager'
 import { getGroqAuthManager } from '../auth/groq-manager'
 import { resolveModelIdForApi } from '@s-agi/core/types/ai'
 import type { AIProvider } from '@s-agi/core/types/ai'
+import { isOpenCodeInstalled } from './opencode-cli'
 
 /**
  * Z.AI API configuration (OpenAI-compatible)
@@ -43,7 +44,7 @@ const OLLAMA_CONFIG = {
 // Singleton provider instances (created once, reused across requests)
 // ============================================================================
 let _openai: ReturnType<typeof createOpenAI> | null = null
-let _chatgptPlus: ReturnType<typeof customProvider> | null = null
+let _chatgptPlus: ReturnType<typeof createOpenAI> | null = null
 let _zai: ReturnType<typeof createOpenAICompatible> | null = null
 let _claude: ReturnType<typeof createAnthropic> | null = null
 let _cerebras: ReturnType<typeof createCerebras> | null = null
@@ -80,29 +81,11 @@ function getChatGPTPlusProvider() {
     if (!_chatgptPlus) {
         const chatGPTManager = getChatGPTAuthManager()
         const chatGPTFetch = createChatGPTFetch(chatGPTManager)
-        _chatgptPlus = customProvider({
-            languageModels: {
-                'gpt-5.1-codex-max': createOpenAI({
-                    baseURL: CHATGPT_CONFIG.inferenceEndpoint,
-                    apiKey: 'dummy',
-                    fetch: chatGPTFetch
-                })('gpt-5.1-codex-max'),
-                'gpt-5.1-codex-mini': createOpenAI({
-                    baseURL: CHATGPT_CONFIG.inferenceEndpoint,
-                    apiKey: 'dummy',
-                    fetch: chatGPTFetch
-                })('gpt-5.1-codex-mini'),
-                'gpt-5.2': createOpenAI({
-                    baseURL: CHATGPT_CONFIG.inferenceEndpoint,
-                    apiKey: 'dummy',
-                    fetch: chatGPTFetch
-                })('gpt-5.2'),
-                'gpt-5.2-codex': createOpenAI({
-                    baseURL: CHATGPT_CONFIG.inferenceEndpoint,
-                    apiKey: 'dummy',
-                    fetch: chatGPTFetch
-                })('gpt-5.2-codex')
-            }
+        // Any catalog id is sent to the Codex endpoint. A static map rejected models added later.
+        _chatgptPlus = createOpenAI({
+            baseURL: CHATGPT_CONFIG.inferenceEndpoint,
+            apiKey: 'dummy',
+            fetch: chatGPTFetch,
         })
     }
     return _chatgptPlus
@@ -306,7 +289,7 @@ export function getLanguageModel(provider: AIProvider, modelId: string) {
         case 'openai':
             return getStandardOpenAI()(apiModelId)
         case 'chatgpt-plus':
-            return getChatGPTPlusProvider().languageModel(apiModelId)
+            return getChatGPTPlusProvider()(apiModelId)
         case 'zai':
             return getZaiProvider().chatModel(apiModelId)
         case 'claude':
@@ -317,10 +300,8 @@ export function getLanguageModel(provider: AIProvider, modelId: string) {
             return getGroqProvider()(apiModelId)
         case 'ollama':
             return getOllamaProvider().chat(apiModelId)
-        default: {
-            const registry = getSagiProviderRegistry()
-            return registry.languageModel(`${provider}:${apiModelId}`)
-        }
+        case 'opencode':
+            throw new Error('OpenCode se ejecuta por su CLI, no por el SDK.')
     }
 }
 
@@ -345,6 +326,8 @@ export function isProviderAvailable(provider: AIProvider): boolean {
             return !!getGroqAuthManager().getApiKey()
         case 'ollama':
             return true
+        case 'opencode':
+            return isOpenCodeInstalled()
         default:
             return false
     }
@@ -407,6 +390,13 @@ export function getProviderStatus(provider: AIProvider): {
             return {
                 available: true,
                 message: 'Local AI via Ollama (ensure ollama serve is running)'
+            }
+        }
+        case 'opencode': {
+            const available = isOpenCodeInstalled()
+            return {
+                available,
+                message: available ? 'OpenCode en este equipo' : 'Instala el CLI de OpenCode para generar con sus modelos'
             }
         }
         default:

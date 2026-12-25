@@ -89,6 +89,18 @@ const PROVIDER_DEFAULTS: Record<AIProvider, Partial<ProviderCapabilities>> = {
         streamingApi: 'chat-completions',
         authType: 'none',
     },
+    opencode: {
+        supportsTools: true,
+        supportsNativeWebSearch: false,
+        supportsServerWebSearch: false,
+        supportsCodeInterpreter: false,
+        supportsFileSearch: false,
+        supportsReasoning: false,
+        supportsImages: false,
+        supportsImageGeneration: false,
+        streamingApi: 'chat-completions',
+        authType: 'none',
+    },
 }
 
 /**

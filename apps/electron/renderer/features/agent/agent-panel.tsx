@@ -50,6 +50,8 @@ import {
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatMarkdownRenderer } from "@/components/chat-markdown-renderer";
+import { StreamingReveal } from "@/components/streaming-reveal";
+import { useSmoothStream } from "@/hooks/use-smooth-stream";
 import {
   Select,
   SelectContent,
@@ -100,7 +102,7 @@ import {
   currentNoteFileIdAtom,
   currentNoteFileAtom,
 } from "@/lib/atoms";
-import { AI_MODELS, getModelsByProvider } from "@s-agi/core/types/ai";
+import { AI_MODELS, DEFAULT_MODELS, getModelsByProvider } from "@s-agi/core/types/ai";
 import type { AIProvider } from "@s-agi/core/types/ai";
 import { trpc } from "@/lib/trpc";
 import {
@@ -168,57 +170,57 @@ const SUGGESTED_PROMPTS = {
   excel: [
     {
       icon: IconTable,
-      text: "Create a financial analysis table with totals",
+      text: "Arma una tabla de análisis con totales",
     },
     {
       icon: IconMathFunction,
-      text: "Generate formulas to calculate averages and sums",
+      text: "Genera fórmulas de promedios y sumas",
     },
     {
       icon: IconChartBar,
-      text: "Format these data as an executive dashboard",
+      text: "Formatea estos datos como un tablero",
     },
   ],
   doc: [
     {
       icon: IconFileText,
-      text: "Write an executive summary of this document",
+      text: "Escribe un resumen de este documento",
     },
     {
       icon: IconHighlight,
-      text: "Improve the writing and fix errors",
+      text: "Mejora la redacción y corrige errores",
     },
     {
       icon: IconFileDescription,
-      text: "Create a structured table of contents",
+      text: "Crea un índice estructurado",
     },
   ],
   pdf: [
     {
       icon: IconSearch,
-      text: "Find specific information in the document",
+      text: "Busca un dato concreto en el documento",
     },
     {
       icon: IconBookmark,
-      text: "Summarize the key points of the PDF",
+      text: "Resume los puntos clave del PDF",
     },
     {
       icon: IconHighlight,
-      text: "Extract important data in table format",
+      text: "Extrae los datos importantes en una tabla",
     },
   ],
   ideas: [
     {
       icon: IconBulb,
-      text: "Brainstorm ideas about this topic",
+      text: "Propón ideas sobre este tema",
     },
     {
       icon: IconListDetails,
-      text: "Organize and structure these notes",
+      text: "Ordena y estructura estas notas",
     },
     {
       icon: IconPencil,
-      text: "Expand and elaborate on this content",
+      text: "Desarrolla este contenido",
     },
   ],
 } as const;
@@ -254,30 +256,30 @@ const AGENT_CONTEXTS = {
 const AGENT_CONTEXTS = {
   excel: {
     icon: IconFileSpreadsheet,
-    title: "Excel Agent",
-    subtitle: "Spreadsheet Assistant",
-    placeholder: "Analyze data, build formulas, format cells...",
+    title: "Agente de hojas",
+    subtitle: "Asistente de hojas",
+    placeholder: "Analiza datos, crea fórmulas, da formato...",
     color: "emerald",
   },
   doc: {
     icon: IconFileText,
-    title: "Docs Agent",
-    subtitle: "Document Assistant",
-    placeholder: "Write content, edit text, format documents...",
+    title: "Agente de documentos",
+    subtitle: "Asistente de documentos",
+    placeholder: "Escribe, corrige y da formato...",
     color: "blue",
   },
   pdf: {
     icon: IconFileDescription,
-    title: "PDF Agent",
-    subtitle: "Document Analyst",
-    placeholder: "Search, summarize, ask about the PDF...",
+    title: "Agente de PDF",
+    subtitle: "Analista de documentos",
+    placeholder: "Busca, resume o pregunta sobre el PDF...",
     color: "amber",
   },
   ideas: {
     icon: IconNotes,
-    title: "Notes Agent",
-    subtitle: "Writing Assistant",
-    placeholder: "Brainstorm ideas, expand notes, organize content...",
+    title: "Agente de notas",
+    subtitle: "Asistente de escritura",
+    placeholder: "Propón ideas, amplía notas, ordénalas...",
     color: "purple",
   },
 } as const;
@@ -328,10 +330,12 @@ const AgentMessage = memo(function AgentMessage({
   message,
   fileId,
   onRestoreComplete,
+  reveal = false,
 }: {
   message: AgentPanelMessage;
   fileId?: string | null;
   onRestoreComplete?: () => void;
+  reveal?: boolean;
 }) {
   const isUser = message.role === "user";
   // Check if any tool call is currently executing (for spinner animation)
@@ -479,7 +483,11 @@ const AgentMessage = memo(function AgentMessage({
             ) : (
               message.content && (
                 <div className="text-sm text-foreground">
-                  <ChatMarkdownRenderer content={message.content} size="sm" />
+                  {reveal ? (
+                    <StreamingReveal content={message.content} size="sm" />
+                  ) : (
+                    <ChatMarkdownRenderer content={message.content} size="sm" />
+                  )}
                 </div>
               )
             )}
@@ -608,6 +616,7 @@ const ModelSelector = memo(function ModelSelector({
       cerebras: getModelsByProvider("cerebras"),
       claude: getModelsByProvider("claude"),
       ollama: getModelsByProvider("ollama"),
+      opencode: getModelsByProvider("opencode"),
     }),
     [],
   );
@@ -666,6 +675,23 @@ const ModelSelector = memo(function ModelSelector({
         </span>
       </SelectTrigger>
       <SelectContent className="rounded-xl shadow-xl border-border/50 min-w-[180px]">
+        {keyStatus?.hasOpenCode && modelGroups.opencode.length > 0 && (
+          <>
+            <div className="text-[11px] text-muted-foreground px-2.5 py-1.5 flex items-center gap-1.5">
+              <ModelIcon provider="opencode" size={10} />
+              OpenCode
+            </div>
+            {modelGroups.opencode.map((model) => (
+              <SelectItem
+                key={model.id}
+                value={model.id}
+                className="rounded-lg text-xs"
+              >
+                {model.name}
+              </SelectItem>
+            ))}
+          </>
+        )}
         {/* ChatGPT Plus models */}
         {keyStatus?.hasChatGPTPlus &&
           modelGroups["chatgpt-plus"].length > 0 && (
@@ -810,7 +836,8 @@ const ModelSelector = memo(function ModelSelector({
           !keyStatus?.hasCerebras &&
           !keyStatus?.hasChatGPTPlus &&
           !keyStatus?.hasClaudeCode &&
-          !keyStatus?.hasOllama && (
+          !keyStatus?.hasOllama &&
+          !keyStatus?.hasOpenCode && (
             <div className="text-xs text-muted-foreground px-3 py-3 text-center">
               No API keys configured
             </div>
@@ -820,36 +847,26 @@ const ModelSelector = memo(function ModelSelector({
   );
 });
 
-// Suggested Prompt Card Component
-const SuggestedPromptCard = memo(function SuggestedPromptCard({
+const PromptRow = memo(function PromptRow({
   icon: Icon,
   text,
+  index,
   onClick,
 }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   text: string;
+  index: number;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn(
-        "group flex items-start gap-3 w-full p-3 rounded-xl",
-        "bg-background border border-border/50 shadow-[0_1px_0_rgba(0,0,0,0.03)]",
-        "hover:border-foreground/20 hover:bg-muted/40",
-        "transition-all duration-200 text-left",
-      )}
+      className="prompt-row group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-muted hover:text-foreground"
+      style={{ animationDelay: `${index * 40}ms` }}
     >
-      <div className="shrink-0 w-8 h-8 rounded-lg bg-muted/60 flex items-center justify-center group-hover:bg-muted transition-colors">
-        <Icon
-          size={16}
-          className="text-muted-foreground group-hover:text-foreground transition-colors"
-        />
-      </div>
-      <span className="text-sm text-muted-foreground group-hover:text-foreground leading-relaxed transition-colors">
-        {text}
-      </span>
+      <Icon size={15} className="shrink-0" />
+      <span>{text}</span>
     </button>
   );
 });
@@ -859,10 +876,42 @@ export function AgentPanel() {
   const [isOpen, setIsOpen] = useAtom(agentPanelOpenAtom);
   const [allMessages, setAllMessages] = useAtom(agentPanelMessagesAtom);
   const [config, setConfig] = useAtom(agentPanelConfigAtom);
+  const { data: panelKeyStatus } = trpc.settings.getApiKeyStatus.useQuery();
+  const preferredOpenCode = useRef(false);
+  useEffect(() => {
+    if (preferredOpenCode.current || !panelKeyStatus?.hasOpenCode) return;
+    if (config.provider === "opencode") {
+      preferredOpenCode.current = true;
+      return;
+    }
+    const hasKey =
+      (config.provider === "openai" && panelKeyStatus.hasOpenAI) ||
+      (config.provider === "chatgpt-plus" && panelKeyStatus.hasChatGPTPlus) ||
+      (config.provider === "zai" && panelKeyStatus.hasZai) ||
+      (config.provider === "cerebras" && panelKeyStatus.hasCerebras) ||
+      (config.provider === "groq" && panelKeyStatus.hasGroq) ||
+      (config.provider === "claude" && panelKeyStatus.hasClaudeCode) ||
+      config.provider === "ollama";
+    if (!hasKey) {
+      preferredOpenCode.current = true;
+      setConfig({ provider: "opencode", modelId: DEFAULT_MODELS.opencode });
+    }
+  }, [panelKeyStatus, config.provider, setConfig]);
   const [isStreaming, setIsStreaming] = useAtom(agentPanelStreamingAtom);
   const [streamingText, setStreamingText] = useAtom(
     agentPanelStreamingTextAtom,
   );
+  const {
+    displayText: revealedText,
+    appendToBuffer: appendReveal,
+    ensureBuffer: ensureReveal,
+    startStream: startReveal,
+    finishStream: finishReveal,
+    reset: resetReveal,
+  } = useSmoothStream({ delayMs: 32, chunking: "word" });
+  useEffect(() => {
+    setStreamingText(revealedText);
+  }, [revealedText, setStreamingText]);
   const setAgentStatus = useSetAtom(agentPanelStatusAtom);
   const [images, setImages] = useAtom(agentPanelImagesAtom);
   const [cellContexts, setCellContexts] = useAtom(agentPanelCellContextAtom);
@@ -1054,7 +1103,7 @@ export function AgentPanel() {
           });
           // Update both state (for UI) and ref (for finish handler)
           streamingTextRef.current += event.delta || "";
-          setStreamingText((prev) => prev + (event.delta || ""));
+          appendReveal(event.delta || "");
           break;
 
         case "text-done":
@@ -1062,6 +1111,7 @@ export function AgentPanel() {
           // text-done provides the complete accumulated text (backup if deltas missed)
           if (event.text) {
             streamingTextRef.current = event.text;
+            ensureReveal(event.text);
           }
           break;
 
@@ -1078,7 +1128,7 @@ export function AgentPanel() {
           if (event.toolCallId) {
             const marker = `\n{{TOOL:${event.toolCallId}}}\n`;
             streamingTextRef.current += marker;
-            setStreamingText((prev) => prev + marker);
+            appendReveal(marker);
           }
 
           // Update or create assistant message with tool call
@@ -1166,6 +1216,7 @@ export function AgentPanel() {
 
         case "error":
           streamingTextRef.current = "";
+          resetReveal();
           setStreamingText("");
           setIsStreaming(false);
           setAgentStatus({ phase: "idle" });
@@ -1182,6 +1233,7 @@ export function AgentPanel() {
           break;
 
         case "finish":
+          void finishReveal().then(() => {
           // Add final message using ref (avoids stale closure issue)
           if (streamingTextRef.current) {
             const finalContent = streamingTextRef.current;
@@ -1242,9 +1294,11 @@ export function AgentPanel() {
             });
           }
           streamingTextRef.current = "";
+          resetReveal();
           setStreamingText("");
           setIsStreaming(false);
           setAgentStatus({ phase: "idle" });
+          });
           break;
       }
     };
@@ -1262,6 +1316,10 @@ export function AgentPanel() {
   }, [
     sessionId,
     setStreamingText,
+    appendReveal,
+    ensureReveal,
+    finishReveal,
+    resetReveal,
     setIsStreaming,
     setMessages,
     setAgentStatus,
@@ -1462,6 +1520,7 @@ export function AgentPanel() {
       inputRef.current.style.height = "44px";
     }
     setIsStreaming(true);
+    startReveal();
     setStreamingText("");
     setAgentStatus({ phase: "thinking", message: "Thinking..." });
 
@@ -1829,7 +1888,7 @@ export function AgentPanel() {
     (currentExcelFileId !== null || currentExcelFile !== null);
 
   return (
-    <div className="relative flex flex-col h-full bg-background">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col bg-background">
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -1922,7 +1981,7 @@ export function AgentPanel() {
                   />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Reload</TooltipContent>
+              <TooltipContent side="bottom">Recargar</TooltipContent>
             </Tooltip>
           )}
 
@@ -1938,7 +1997,7 @@ export function AgentPanel() {
                   <IconTrash size={14} />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Clear</TooltipContent>
+              <TooltipContent side="bottom">Limpiar</TooltipContent>
             </Tooltip>
           )}
 
@@ -1953,7 +2012,7 @@ export function AgentPanel() {
                 <IconX size={14} />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Close</TooltipContent>
+            <TooltipContent side="bottom">Cerrar</TooltipContent>
           </Tooltip>
         </div>
       </div>
@@ -1964,98 +2023,57 @@ export function AgentPanel() {
           <div className="min-h-full flex flex-col pb-4">
             {/* Welcome State - Centered */}
             {showWelcomeState ? (
-              <div className="flex-1 flex flex-col pl-6 pr-6 py-10">
-                {/* Welcome Header */}
-                <div className="flex items-center gap-3">
-                  <h1 className="text-[22px] font-semibold text-foreground tracking-tight whitespace-nowrap">
-                    Welcome to {agentContext.title}
-                  </h1>
-                  <IconCube
-                    size={18}
-                    className="text-foreground/70 hover:text-primary transition-colors duration-200"
-                  />
-                </div>
-
-                {/* Subtitle / hint line - Only show for Excel tab when no file is open */}
+              <div className="flex flex-1 flex-col px-2 py-3">
                 {activeTab === "excel" && !hasExcelFileOpen && (
-                  <div className="mt-2 inline-flex items-center gap-3 text-sm text-muted-foreground">
+                  <div className="mb-1 flex items-center gap-3 px-2 text-[13px] text-muted-foreground">
                     <button
                       type="button"
                       onClick={handleOpenExcelFile}
-                      className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
+                      className="hover:text-foreground"
                     >
-                      <IconFileText
-                        size={14}
-                        className="text-muted-foreground"
-                      />
-                      <span className="underline underline-offset-4">
-                        Open a file
-                      </span>
+                      Abrir un archivo
                     </button>
-                    <span className="text-muted-foreground/50">or</span>
+                    <span className="text-muted-foreground/50">o</span>
                     <button
                       type="button"
                       onClick={handleNewExcelFile}
-                      className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
+                      className="hover:text-foreground"
                     >
-                      <span className="underline underline-offset-4">
-                        start from scratch
-                      </span>
+                      empezar de cero
                     </button>
                   </div>
                 )}
 
-                {/* Subtitle / hint line - Only show for Excel tab when file IS open */}
                 {activeTab === "excel" && hasExcelFileOpen && (
-                  <div className="mt-2 inline-flex items-center gap-3 text-sm text-muted-foreground">
-                    <button
-                      type="button"
-                      onClick={handleImportDataToCurrentFile}
-                      className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
-                    >
-                      <IconCloudUpload
-                        size={14}
-                        className="text-muted-foreground"
-                      />
-                      <span className="underline underline-offset-4">
-                        Import data from Excel
-                      </span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleImportDataToCurrentFile}
+                    className="mb-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <IconCloudUpload size={15} className="shrink-0" />
+                    Importar desde Excel
+                  </button>
                 )}
 
-                {/* Spacer to push prompts down */}
-                <div className="flex-1 min-h-[120px]" />
-
-                {/* Suggested Prompts */}
-                <div className="w-full max-w-md space-y-2 pb-4">
+                <div className="flex flex-col">
                   {suggestedPrompts.map((prompt, idx) => (
-                    <SuggestedPromptCard
-                      key={idx}
+                    <PromptRow
+                      key={prompt.text}
                       icon={prompt.icon}
                       text={prompt.text}
+                      index={idx}
                       onClick={() => handlePromptClick(prompt.text)}
                     />
                   ))}
                 </div>
               </div>
             ) : (isLocalPdf || isPdfWithoutPages) && messages.length === 0 ? (
-              /* PDF Upload Required State */
-              <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
-                <div
-                  className={cn(
-                    "w-16 h-16 rounded-2xl flex items-center justify-center mb-6",
-                    "bg-amber-500/10 border border-amber-500/20",
-                  )}
-                >
-                  <IconCloudUpload size={28} className="text-amber-500" />
-                </div>
-                <h2 className="text-lg font-semibold text-foreground mb-2">
-                  Local PDF Detected
-                </h2>
-                <p className="text-sm text-muted-foreground text-center max-w-[280px] leading-relaxed">
-                  To use the AI assistant, upload this PDF to the cloud from
-                  chat so its content can be extracted.
+              <div className="flex flex-1 flex-col justify-center px-4 py-8">
+                <p className="text-[15px] font-medium text-foreground">
+                  PDF en este equipo
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                  Súbelo desde el chat para que el agente pueda leerlo.
                 </p>
               </div>
             ) : (
@@ -2092,6 +2110,7 @@ export function AgentPanel() {
                 {/* Streaming message */}
                 {streamingText && (
                   <AgentMessage
+                    reveal
                     message={{
                       id: "streaming",
                       role: "assistant",
@@ -2151,9 +2170,9 @@ export function AgentPanel() {
 
         <div
           className={cn(
-            "flex flex-col bg-muted/30 rounded-2xl border border-border/50",
-            "focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10",
-            "transition-all duration-200",
+            "flex flex-col rounded-[20px] border border-foreground/10 bg-muted/40 shadow-none",
+            "focus-within:border-foreground/20",
+            "transition-colors duration-150",
           )}
         >
           <textarea
@@ -2180,8 +2199,8 @@ export function AgentPanel() {
             onPaste={handlePaste}
             placeholder={
               isAgentDisabled
-                ? "Upload the PDF to the cloud to use the agent..."
-                : "what do you need help with?"
+                ? "Sube el PDF para usar el agente"
+                : "Escribe lo que necesitas"
             }
             disabled={isStreaming || isAgentDisabled}
             rows={1}
@@ -2263,7 +2282,7 @@ export function AgentPanel() {
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                {isStreaming ? "Stop" : "Send message"}
+                {isStreaming ? "Detener" : "Enviar"}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -2274,10 +2293,10 @@ export function AgentPanel() {
       <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
         <DialogContent className="max-w-xl max-h-[80vh] p-0 gap-0 overflow-hidden">
           <DialogHeader className="px-6 py-4 border-b border-border/50">
-            <DialogTitle className="text-lg font-semibold">History</DialogTitle>
+            <DialogTitle className="text-lg font-semibold">Historial</DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
-              {historyCount} message{historyCount !== 1 ? "s" : ""} in{" "}
-              {agentContext?.title || "this panel"}
+              {historyCount === 1 ? "1 mensaje" : `${historyCount} mensajes`} en{" "}
+              {agentContext?.title || "este panel"}
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[60vh]">
